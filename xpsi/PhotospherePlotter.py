@@ -42,32 +42,41 @@ class PhotospherePlotter( Photosphere ):
                   that control the radiation field w.r.t local comoving frames
                   across the stellar surface.
 
-        The following code block is how one would pass the properties of a
-        single-temperature circular ``HotRegion`` to the extension modules. If
-        you have more than one ``HotRegion`` object merged into the subspace
-        associated with the ``Photosphere`` object, they may each be prefixed,
-        meaning that the set of parameter names below would need to be prefixed
-        at the least, and unless you only want to image one ``HotRegion``, the
-        parameters of the ``HotRegions`` object are required.
+        By default the vector is built from the photosphere itself, for the
+        surface radiation field module that X-PSI compiles by default
+        (``xpsi/surface_radiation_field/local_variables.pyx``), which
+        describes up to two hot regions, each made of a superseding and a
+        ceding circle. See :func:`hot_region_global_variables` for what is
+        supported. If the photosphere has no hot regions but has a uniform
+        ``temperature`` (e.g. an ``Everywhere`` object), the whole surface
+        emits at that temperature.
 
-        .. highlight:: python
-        .. code-block:: python
-
-            return _np.array([self['super_colatitude'],
-                              self['phase_shift'] * _2pi,
-                              self['super_radius'],
-                              self['super_temperature']])
-
-        The phase shift controls the initial rotational phase of the
-        ``HotRegion`` when imaging commences.
+        Subclass and override this property if you have compiled a different
+        ``local_variables`` module (with its own global variables), as in the
+        "spot and ring" example of the Global surface emission tutorial.
 
         """
-        try:
-            "Loading the parameters provided by the parent Photosphere instance"
-            return _np.array([self.photosphere['temperature']])
+        if self.photosphere.hot is not None:
+            return hot_region_global_variables(self.photosphere)
 
-        except KeyError:
-            raise NotImplementedError('Subclass and provide an implementation.')
+        temperature = None
+        for source in (self.photosphere, self.photosphere.everywhere):
+            if source is None:
+                continue
+            try:
+                temperature = source['temperature']
+                break
+            except KeyError:
+                pass
+        if temperature is None:
+            raise NotImplementedError('The photosphere has no hot regions and '
+                                      'no uniform temperature: subclass and '
+                                      'provide an implementation of '
+                                      'global_variables.')
+        gv = _np.zeros(16)
+        gv[2] = _pi           # primary superseding circle covers the star
+        gv[12] = temperature
+        return gv
 
     @property
     def global_to_local_file(self):
@@ -1747,6 +1756,112 @@ class PhotospherePlotter( Photosphere ):
         ticks = intensity_lvls[0] + fractions * (intensity_lvls[-1] - intensity_lvls[0])
         cbar = fig.colorbar(hotspots, ticks=ticks)
         cbar.ax.set_yticklabels(['0','0.2', '0.4', '0.6', '0.8', '1'])
+
+
+def hot_region_global_variables(photosphere):
+    r""" Global variables for imaging the hot regions of a photosphere.
+
+    Builds the 16 numbers read by the surface radiation field module that X-PSI
+    compiles by default (``xpsi/surface_radiation_field/local_variables.pyx``,
+    identical to ``archive/local_variables/PDT_U.pyx``), directly from the
+    photosphere's :class:`~.HotRegion.HotRegion` objects, so that no model
+    string or antiphase flag is needed.
+
+    That module describes a primary (``p``) and a secondary (``s``) hot region,
+    each made of a superseding and a ceding circle:
+
+    ======  ======================================================
+    index   meaning
+    ======  ======================================================
+    0-2     primary superseding circle: colatitude, azimuth, radius
+    3-5     primary ceding circle: colatitude, azimuth, radius
+    6-8     secondary superseding circle
+    9-11    secondary ceding circle
+    12, 13  primary superseding and ceding log10(T [K])
+    14, 15  secondary superseding and ceding log10(T [K])
+    ======  ======================================================
+
+    Angles are in radians. A point inside a superseding circle emits at its
+    temperature if that temperature is non-negative; a point inside a ceding
+    circle but outside its superseding circle emits at the ceding temperature.
+
+    Mapping of the X-PSI hot-region types (the same conventions as
+    :class:`~.HotRegion.HotRegion`; checked by comparing image-plane pulse
+    profiles with the ordinary pulse calculation in
+    ``xpsi/tests/test_skymap_global_variables.py``):
+
+    * ``ST``: superseding circle only.
+    * ``CDT``, ``EDT``, ``PDT`` (``cede=True``): superseding and ceding
+      circles; the ceding centre is at azimuth
+      :math:`2\pi\,\mathrm{phase\_shift} + \mathrm{cede\_azimuth}`.
+    * ``CST``, ``EST``, ``PST`` (``omit=True``): the omission circle is put in
+      the superseding slot with temperature :math:`-1`, so that it does not
+      emit, and the emitting circle in the ceding slot. The omission centre is
+      at azimuth :math:`2\pi\,\mathrm{phase\_shift}`, the emitting centre at
+      :math:`2\pi\,\mathrm{phase\_shift} - \mathrm{omit\_azimuth}`.
+    * An antiphased region (``is_antiphased=True``) is rotated by :math:`\pi`.
+
+    Derived secondaries (e.g. ``ST-S`` or ``ST-Ua``) need no special
+    treatment, since their parameters are evaluated from the region objects.
+
+    :param photosphere: An instance of :class:`~.Photosphere.Photosphere` with
+        one or two hot regions.
+
+    :returns: An *ndarray[16]*.
+
+    .. note::
+
+        Where the two hot regions overlap, the image-plane code uses the
+        secondary's temperature, whereas the ordinary pulse calculation adds
+        the signals of the two regions.
+
+        Emission from ``elsewhere`` (the rest of the surface) is not part of
+        this module and is not imaged.
+
+    """
+    regions = list(photosphere.hot.objects)
+    if len(regions) > 2:
+        raise NotImplementedError('The compiled image-plane surface radiation '
+                                  'field supports at most two hot regions.')
+    if photosphere.elsewhere is not None:
+        _warning('Emission from elsewhere is not imaged; only the hot regions '
+                 'are.')
+
+    gv = _np.zeros(16)
+    for k, region in enumerate(regions):
+        try:
+            T_super = region['super_temperature']
+            T_cede = region['cede_temperature'] if region.cede else 0.0
+        except KeyError:
+            raise NotImplementedError('Hot region %d has no super_temperature '
+                                      '(or cede_temperature) parameter: '
+                                      'subclass PhotospherePlotter and provide '
+                                      'global_variables for this model.' % k)
+
+        phi0 = _2pi * region['phase_shift']
+        if region.is_antiphased:
+            phi0 += _pi
+
+        b, t = 6 * k, 12 + 2 * k
+        if region.cede:
+            gv[b:b+3] = (region['super_colatitude'], phi0,
+                         region['super_radius'])
+            gv[b+3:b+6] = (region['cede_colatitude'],
+                           phi0 + region['cede_azimuth'],
+                           region['cede_radius'])
+            gv[t], gv[t+1] = T_super, T_cede
+        elif region.omit and region['omit_radius'] > 0.0:
+            gv[b:b+3] = (region['omit_colatitude'], phi0,
+                         region['omit_radius'])
+            gv[b+3:b+6] = (region['super_colatitude'],
+                           phi0 - region['omit_azimuth'],
+                           region['super_radius'])
+            gv[t], gv[t+1] = -1.0, T_super
+        else:
+            gv[b:b+3] = (region['super_colatitude'], phi0,
+                         region['super_radius'])
+            gv[t] = T_super
+    return gv
 
 def _veneer(x, y, axes, lw=1.0, length=8, log=(False, False)):
     """ Make the plots a little more aesthetically pleasing. """
