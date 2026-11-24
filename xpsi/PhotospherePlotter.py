@@ -1318,34 +1318,22 @@ class PhotospherePlotter( Photosphere ):
 
                     if not time_is_space:
                         for j in range(images.shape[1]): # at each energy
-                            # find extreme intensities over discrete set of image
-                            # phases and sky directions
-                            MIN = _np.min(images[:,j,:][images[:,j,:] > 0.0])
-                            MAX = _np.max(images[:,j,:])
-                            levels.append(_np.linspace(MIN, MAX, num_levels))
-
-                            if add_zero_intensity_level:
-                                levels[-1] = _np.array([0.0, 0.001*MIN] + list(levels[-1]))
+                            # extreme intensities over the discrete set of
+                            # image phases and sky directions
+                            levels.append(_intensity_levels(images[:,j,:],
+                                                            num_levels,
+                                                            add_zero_intensity_level))
                     else:
                         for j in range(images.shape[0]): # at each energy
-                            # find extreme intensities over discrete set of image
-                            # phases and sky directions
-                            MIN = _np.min(images[j,:,:][images[j,:,:] > 0.0])
-                            MAX = _np.max(images[j,:,:])
-                            levels.append(_np.linspace(MIN, MAX, num_levels))
-
-                            if add_zero_intensity_level:
-                                levels[-1] = _np.array([0.0, 0.001*MIN] + list(levels[-1]))
+                            levels.append(_intensity_levels(images[j,:,:],
+                                                            num_levels,
+                                                            add_zero_intensity_level))
             else:
                 with verbose(True,
                              'Normalising sky map panels globally',
                              'Normalised sky map panels globally'):
-                    MIN = _np.min(images[:,:,:][images[:,:,:] > 0.0])
-                    MAX = _np.max(images[:,:,:])
-                    levels = _np.linspace(MIN, MAX, num_levels)
-
-                    if add_zero_intensity_level:
-                        levels = _np.array([0.0, 0.001*MIN] + list(levels))
+                    levels = _intensity_levels(images, num_levels,
+                                               add_zero_intensity_level)
 
             # because of default tick formatting and a minus sign,
             # the left and bottom margins need to be different
@@ -1757,6 +1745,26 @@ class PhotospherePlotter( Photosphere ):
         cbar = fig.colorbar(hotspots, ticks=ticks)
         cbar.ax.set_yticklabels(['0','0.2', '0.4', '0.6', '0.8', '1'])
 
+
+
+def _intensity_levels(intensities, num_levels, add_zero_intensity_level):
+    """ Contour levels for sky-map intensities: ``num_levels`` levels from the
+    smallest positive to the largest intensity, optionally preceded by
+    ``[0, 0.001 * min]`` so that zero intensity gets its own level.
+
+    The extremes are converted to Python floats (double precision) first.
+    With single-precision intensities (the default cache) and NumPy >= 2,
+    ``0.001 * min`` would otherwise stay in single precision and can underflow
+    to zero, giving the non-increasing levels ``[0, 0, ...]`` that matplotlib
+    rejects. (NumPy 1 promoted ``0.001 * float32`` to double precision.)
+
+    """
+    MIN = float(_np.min(intensities[intensities > 0.0]))
+    MAX = float(_np.max(intensities))
+    levels = _np.linspace(MIN, MAX, num_levels)
+    if add_zero_intensity_level:
+        levels = _np.concatenate(([0.0, 0.001 * MIN], levels))
+    return levels
 
 def hot_region_global_variables(photosphere):
     r""" Global variables for imaging the hot regions of a photosphere.
