@@ -1855,14 +1855,18 @@ class PhotospherePlotter( Photosphere ):
             cbar_kinds.append('temperature')
         if any(k == 'intensity' for k, _ in panels):
             cbar_kinds.append('intensity')
-        cbar_in = 0.95 * len(cbar_kinds)
+        # the temperature colour bar sits left of the panels (next to the
+        # temperature map), the intensity colour bar on the right
+        left_cb_in = 1.1 if 'temperature' in cbar_kinds else 0.0
+        right_cb_in = 0.95 if 'intensity' in cbar_kinds else 0.0
         summaries = [name for name, on in (('pulse_profile', show_pulse_profile),
                                            ('spectrum', show_spectrum)) if on]
         pp_in = 0.75 * panel_in if summaries else 0.0
-        content_width = ncol * panel_in + (ncol - 1) * pad_in * 0.4 + cbar_in + 0.4
+        content_width = (left_cb_in + ncol * panel_in + (ncol - 1) * pad_in * 0.4
+                         + right_cb_in + 0.4)
         # the pulse profile and spectrum need some width; centre the sky maps
         width = max(content_width, {0: 0.0, 1: 7.0, 2: 10.0}[len(summaries)])
-        x_left = 0.2 + 0.5 * (width - content_width)
+        x_left = 0.2 + left_cb_in + 0.5 * (width - content_width)
         height = (title_in + nrow * panel_in + (nrow - 1) * pad_in
                   + (pp_in + pad_in if pp_in else 0.0) + 0.3)
         figsize = (width, height)
@@ -1922,19 +1926,17 @@ class PhotospherePlotter( Photosphere ):
         x_cb = x_left + ncol * panel_in + (ncol - 1) * pad_in * 0.4 + 0.25
         y_cb0 = y_top - nrow * panel_in - (nrow - 1) * pad_in
         h_cb = nrow * panel_in + (nrow - 1) * pad_in
-        for j, ckind in enumerate(cbar_kinds):
-            cax = fig.add_axes(box(x_cb + j * 0.95, y_cb0 + 0.15 * h_cb, 0.13,
-                                   0.7 * h_cb))
+        for ckind in cbar_kinds:
             if ckind == 'temperature':
-                norm, label = T_norm, r'$\log_{10}(T\;[\mathrm{K}])$'
+                _add_colour_bar(fig, box(x_left - 0.4, y_cb0 + 0.15 * h_cb, 0.13,
+                                         0.7 * h_cb), T_norm, cmap,
+                                r'$\log_{10}(T\;[\mathrm{K}])$', st, side='left')
             else:
-                norm = I_norm
-                label = ('intensity / max' + (' (per energy)'
-                                              if normalise_each_panel else ''))
-            cb = fig.colorbar(ScalarMappable(norm=norm, cmap=cmap), cax=cax)
-            cb.set_label(label, color=st['text'])
-            cb.ax.tick_params(colors=st['text'], which='both')
-            cb.outline.set_edgecolor(st['text'])
+                _add_colour_bar(fig, box(x_cb, y_cb0 + 0.15 * h_cb, 0.13,
+                                         0.7 * h_cb), I_norm, cmap,
+                                'intensity / max' + (' (per energy)'
+                                                     if normalise_each_panel
+                                                     else ''), st)
 
         pp_ax = spec_ax = None
         if summaries:
@@ -2248,23 +2250,28 @@ class PhotospherePlotter( Photosphere ):
             cbars.append('temperature')
         if 'intensity' in panels:
             cbars.append('intensity')
-        panel_in, cbar_in, top_in = 5.0, 1.15, 0.6
-        width = 0.2 + n * panel_in + 0.15 * (n - 1) + cbar_in * len(cbars) + 0.3
+        panel_in, top_in = 5.0, 0.6
+        # temperature colour bar left of the panels, intensity on the right
+        left_cb_in = 1.2 if 'temperature' in cbars else 0.0
+        right_cb_in = 1.15 if 'intensity' in cbars else 0.0
+        width = (0.2 + left_cb_in + n * panel_in + 0.15 * (n - 1)
+                 + right_cb_in + 0.3)
         height = panel_in + top_in + 0.2
         if figsize is not None:
             scale = figsize[0] / width
             width, height = figsize[0], height * scale
-            panel_in, cbar_in, top_in = (panel_in * scale, cbar_in * scale,
-                                         top_in * scale)
+            panel_in, top_in = panel_in * scale, top_in * scale
+            left_cb_in, right_cb_in = left_cb_in * scale, right_cb_in * scale
         fig = plt.figure(figsize=(width, height))
         figure_background(fig, style, transparent)
 
         def box(x, y, w, h):
             return [x / width, y / height, w / width, h / height]
 
-        axes = [fig.add_axes(box(0.2 + k * (panel_in + 0.15), 0.2, panel_in,
+        x0 = 0.2 + left_cb_in
+        axes = [fig.add_axes(box(x0 + k * (panel_in + 0.15), 0.2, panel_in,
                                  panel_in)) for k in range(n)]
-        x_cb = 0.2 + n * panel_in + 0.15 * (n - 1) + 0.3
+        x_cb = x0 + n * panel_in + 0.15 * (n - 1) + 0.3
 
         T_norm = (Normalize(*temperature_range) if temperature_range is not None
                   else (temperature_norm(gv) if gv is not None else None))
@@ -2297,16 +2304,15 @@ class PhotospherePlotter( Photosphere ):
                     show_grid=show_grid, grid_step=grid_step,
                     title='Geometric')
 
-        for j, ckind in enumerate(cbars):
-            cax = fig.add_axes(box(x_cb + j * cbar_in, 0.2 + 0.15 * panel_in,
-                                   0.15, 0.7 * panel_in))
-            norm, label = ((T_norm, r'$\log_{10}(T\;[\mathrm{K}])$')
-                           if ckind == 'temperature'
-                           else (I_norm, 'intensity / max'))
-            cb = fig.colorbar(ScalarMappable(norm=norm, cmap=cmap), cax=cax)
-            cb.set_label(label, color=st['text'])
-            cb.ax.tick_params(colors=st['text'], which='both')
-            cb.outline.set_edgecolor(st['text'])
+        for ckind in cbars:
+            if ckind == 'temperature':
+                _add_colour_bar(fig, box(x0 - 0.45, 0.2 + 0.15 * panel_in, 0.15,
+                                         0.7 * panel_in), T_norm, cmap,
+                                r'$\log_{10}(T\;[\mathrm{K}])$', st, side='left')
+            else:
+                _add_colour_bar(fig, box(x_cb, 0.2 + 0.15 * panel_in, 0.15,
+                                         0.7 * panel_in), I_norm, cmap,
+                                'intensity / max', st)
         return fig
 
     def _plot_sky_map_classic(self):
@@ -2505,6 +2511,21 @@ def _draw_summaries(pp_ax, spec_ax, flux, energies, phases, curve_idx, i,
         t.set_color(st['text'])
     _style_summary_axes(pp_ax, st)
     _style_summary_axes(spec_ax, st)
+
+
+def _add_colour_bar(fig, rect, norm, cmap, label, st, side='right'):
+    """ A colour bar in the sky-map style at ``rect`` (figure fraction), with
+    its ticks and label on ``side`` ('left' or 'right'). """
+    from matplotlib.cm import ScalarMappable
+    cax = fig.add_axes(rect)
+    cb = fig.colorbar(ScalarMappable(norm=norm, cmap=cmap), cax=cax)
+    if side == 'left':
+        cax.yaxis.set_ticks_position('left')
+        cax.yaxis.set_label_position('left')
+    cb.set_label(label, color=st['text'])
+    cb.ax.tick_params(colors=st['text'], which='both')
+    cb.outline.set_edgecolor(st['text'])
+    return cb
 
 
 def _intensity_levels(intensities, num_levels, add_zero_intensity_level):
