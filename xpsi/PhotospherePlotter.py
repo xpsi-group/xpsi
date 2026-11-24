@@ -378,7 +378,7 @@ class PhotospherePlotter( Photosphere ):
             size in GB that can be allocated for the intensity cache. Defaults
             to zero because this dominates memory consumption. You need to
             activate this option if you want to plot the sky maps (see below).
-            To activate, supply a limit. A hard limit of 2 GB is imposed for
+            To activate, supply a limit. A hard limit of 1 GB is imposed for
             safety. To override, use the secret :obj:`_OVERRIDE_MEM_LIM`
             keyword argument to supply a positive limit in GB.
 
@@ -526,6 +526,7 @@ class PhotospherePlotter( Photosphere ):
         if isinstance(phases, _np.ndarray):
             phases = _np.ascontiguousarray(phases, dtype=_np.double)
 
+        time_is_space = False
         if sky_map_kwargs is not None:
             time_is_space = sky_map_kwargs.get('time_is_space', False)
 
@@ -2368,6 +2369,290 @@ class PhotospherePlotter( Photosphere ):
         cbar.ax.set_yticklabels(['0','0.2', '0.4', '0.6', '0.8', '1'])
         return fig
 
+
+
+def image_best_fit(likelihood, samples_path=None, point='maxL',
+                   cos_inclination=None,
+                   energies=None, phases=None, num_phases=65,
+                   sqrt_num_rays=400, threads=1, atm_ext=None,
+                   root_dir='./', file_root='best_fit',
+                   sky_map=True, movie=True, sky_map_kwargs=None,
+                   animate_kwargs=None, projection_2D_model=None,
+                   projection_2D_kwargs=None, image_kwargs=None,
+                   verbose=True):
+    r""" Images and movies of a model at its best-fit (or any) parameter vector.
+
+    One call from a finished run to sky maps: read the point from the run's
+    MultiNest summary file, set the model to it, ray-trace the star with
+    :class:`PhotospherePlotter` and write a sky map figure and a movie.
+    Optionally also the 2D projection tool's image and movie
+    (:mod:`xpsi.utilities.ProjectionToolFilled`), for the same point.
+
+    :param likelihood:
+        The model, an instance of :class:`~.Likelihood.Likelihood` (as built
+        by the run's model script).
+
+    :param str samples_path:
+        Path to the run's output files without the extension (as for
+        :func:`xpsi.utilities.BackgroundTools.readSummary`), needed for
+        ``point='maxL'`` or ``'MAP'``.
+
+    :param point:
+        ``'maxL'`` (default): the maximum-likelihood sample; ``'MAP'``: the
+        maximum-posterior sample (both from the MultiNest summary file); or a
+        parameter vector (in the order of ``likelihood.names``) or a
+        dictionary of parameter values (by name; missing free parameters keep
+        their current values).
+
+    :param float cos_inclination:
+        Image from a different viewing angle (the model is not changed); see
+        :meth:`PhotospherePlotter.image`.
+
+    :param energies:
+        Energies [keV] at which to image (default: 20 logarithmically spaced
+        from 0.3 to 3 keV, enough for energy bands and spectra). Intensity
+        sky maps are cached at every energy only if intensity colouring is
+        requested (memory: phases x energies x rays x 4 bytes, limit 1 GB by
+        default); temperature maps need just one.
+
+    :param phases:
+        Rotational phases [radians] (default: ``num_phases`` from 0 to
+        :math:`2\pi`).
+
+    :param int sqrt_num_rays:
+        Image-plane resolution (rays per side); 400 gives smooth images.
+
+    :param int threads:
+        Number of OpenMP threads for the ray tracing.
+
+    :param str atm_ext:
+        Atmosphere extension for imaging (``'BB'``, ``'Num4D'``, ``'user'``);
+        by default that of the model's (first) hot region. A numerical
+        atmosphere must already be loaded in the photosphere (as in the
+        model script).
+
+    :param str root_dir:
+        Directory for the output files (created if needed).
+
+    :param str file_root:
+        Root of the output file names.
+
+    :param bool sky_map:
+        Write a single sky map (:meth:`PhotospherePlotter.plot_sky_map`, at the
+        first phase) to ``<root_dir>/<file_root>_sky_map.png``.
+
+    :param bool movie:
+        Write the sky-map frames and movie
+        (``<root_dir>/<file_root>_animated.mp4``; needs ffmpeg).
+
+    :param dict sky_map_kwargs:
+        Options for the sky maps and movie frames (see
+        :meth:`PhotospherePlotter._generate_sky_maps`), e.g.
+        ``dict(colour_by=['temperature', 'intensity'], show_spectrum=True)``.
+
+    :param dict animate_kwargs:
+        Options for the movie, e.g. ``dict(cycles=2, seconds_per_cycle=4)``.
+
+    :param str projection_2D_model:
+        Model string for the 2D projection tool (e.g. ``'ST'``, ``'PDT-U'``);
+        if given, its image (``<file_root>_2D.png``) and, with ``movie``, its
+        movie (``<file_root>_2D.mp4``) are written as well.
+
+    :param dict projection_2D_kwargs:
+        Extra options for
+        :func:`~xpsi.utilities.ProjectionToolFilled.plot_projection_filled`
+        and :func:`~xpsi.utilities.ProjectionToolFilled.animate_projection_filled`
+        (e.g. ``antiphase=True``).
+
+    :param dict image_kwargs:
+        Extra options for :meth:`PhotospherePlotter.image`.
+
+    :returns: A dictionary with the ``plotter`` (for further plots, e.g.
+        :meth:`PhotospherePlotter.plot_sky_map`), the parameter ``vector``
+        used, its ``log_likelihood``, and the paths of the ``files`` written.
+
+    Example::
+
+        from xpsi.PhotospherePlotter import image_best_fit
+        out = image_best_fit(likelihood, 'Outputs/run1', point='MAP',
+                             threads=4, projection_2D_model='PDT-U',
+                             sky_map_kwargs=dict(show_spectrum=True))
+    """
+    import os
+
+    # ---- the parameter vector
+    names = list(likelihood.names)
+    if isinstance(point, str):
+        if samples_path is None:
+            raise ValueError("samples_path is needed for point='maxL' or "
+                             "'MAP'.")
+        best_fit, map_point = _read_multinest_summary(samples_path)
+        if point.lower() in ('maxl', 'max_l', 'ml', 'best_fit', 'bestfit'):
+            vector = best_fit
+        elif point.lower() in ('map', 'max_posterior'):
+            vector = map_point
+        else:
+            raise ValueError("point must be 'maxL', 'MAP', a parameter "
+                             "vector or a dictionary.")
+    elif isinstance(point, dict):
+        unknown = [k for k in point if k not in names]
+        if unknown:
+            raise KeyError('Unknown parameter(s): %s' % ', '.join(unknown))
+        vector = [point.get(n, likelihood[n]) for n in names]
+    else:
+        vector = point
+    vector = [float(v) for v in vector]
+    if len(vector) != len(names):
+        raise ValueError('The parameter vector has %i entries but the model '
+                         'has %i free parameters.' % (len(vector), len(names)))
+
+    log_likelihood = likelihood(vector, reinitialise=True)
+    if verbose:
+        print('Imaging at %s (log-likelihood %.6g):' % (
+              point if isinstance(point, str) else 'the given point',
+              log_likelihood))
+        for n, v in zip(names, vector):
+            print('    %s = %.6g' % (n, v))
+
+    # ---- the photosphere and its atmosphere
+    photosphere = likelihood.star.photospheres[0]
+    if atm_ext is None:
+        atm_ext = 'BB'
+        hot = photosphere.hot
+        if hot is not None:
+            code = list(hot.objects)[0]._atm_ext
+            atm_ext = {1: 'BB', 2: 'Num4D', 5: 'user'}.get(code)
+            if atm_ext is None:
+                raise ValueError('The hot regions use an atmosphere that the '
+                                 'image-plane code does not support; pass '
+                                 'atm_ext explicitly.')
+
+    if energies is None:
+        energies = _np.logspace(_np.log10(0.3), _np.log10(3.0), 20)
+    if phases is None:
+        phases = _np.linspace(0.0, 1.0, int(num_phases)) * _2pi
+
+    if not os.path.isdir(root_dir):
+        os.makedirs(root_dir)
+    files = {}
+
+    plotter = PhotospherePlotter(photosphere)
+    sky_kw = dict(sky_map_kwargs or {})
+    sky_kw.setdefault('file_root', file_root)
+    sky_kw['root_dir'] = root_dir
+    kw = dict(image_kwargs or {})
+    kw.setdefault('deactivate_verbosity', not verbose)
+    # keep the images after the movie if the single sky map is wanted too
+    kw.setdefault('free_memory', not sky_map)
+    # Intensity sky maps dominate memory (phases x energies x rays). Cache
+    # them at every energy only if intensity maps are drawn; temperature maps
+    # need just one (pulse profiles and spectra use the flux, which is
+    # always computed at every energy).
+    colour_by = sky_kw.get('colour_by', 'temperature')
+    kinds = [colour_by] if isinstance(colour_by, str) else list(colour_by)
+    needs_intensity = ('intensity' in kinds or sky_kw.get('energy_bounds')
+                       or sky_kw.get('bolometric')
+                       or sky_kw.get('time_is_space')
+                       or sky_kw.get('phase_average')
+                       or sky_kw.get('style') == 'classic')
+    if not needs_intensity and 'cache_energy_indices' not in kw:
+        kw['cache_energy_indices'] = _np.array([0], dtype=_np.int32)
+    plotter.image(reimage=True, energies=energies, phases=phases,
+                  sqrt_num_rays=sqrt_num_rays, threads=threads,
+                  cache_intensities=kw.pop('cache_intensities', 1.0),
+                  single_precision_intensities=kw.pop(
+                      'single_precision_intensities', True),
+                  atm_ext=atm_ext, cos_inclination=cos_inclination,
+                  generate_sky_maps=movie, animate_sky_maps=movie,
+                  sky_map_kwargs=dict(sky_kw) if movie else None,
+                  animate_kwargs=dict(animate_kwargs or {}), **kw)
+    if movie:
+        files['movie'] = os.path.join(root_dir,
+                                      sky_kw['file_root'] + '_animated.mp4')
+        files['frames'] = os.path.join(root_dir,
+                                       sky_kw['file_root'] + '_<i>.png')
+
+    if sky_map:
+        options = {k: v for k, v in sky_kw.items()
+                   if k in ('colour_by', 'style', 'transparent', 'colormap',
+                            'log_intensity', 'intensity_decades',
+                            'show_grid', 'grid_step', 'show_projection_2D',
+                            'temperature_range')}
+        fig = plotter.plot_sky_map(**options)
+        files['sky_map'] = os.path.join(root_dir, file_root + '_sky_map.png')
+        fig.savefig(files['sky_map'], dpi=150, facecolor=fig.get_facecolor(),
+                    transparent=options.get('transparent', False))
+        plt.close(fig)
+
+    if projection_2D_model is not None:
+        from xpsi.utilities import ProjectionToolFilled as _ptf
+        # free parameters, plus each hot region's geometry (fixed or derived
+        # values included) and the inclination
+        params = {n: likelihood[n] for n in names}
+        hot = photosphere.hot
+        for region in ([] if hot is None else list(hot.objects)):
+            prefix = getattr(region, 'prefix', None)
+            for key in ('phase_shift', 'super_colatitude', 'super_radius',
+                        'super_temperature', 'cede_colatitude', 'cede_radius',
+                        'cede_azimuth', 'cede_temperature', 'omit_colatitude',
+                        'omit_radius', 'omit_azimuth'):
+                try:
+                    value = float(region[key])
+                except Exception:
+                    continue
+                if key == 'phase_shift' and region.is_antiphased:
+                    # X-PSI rotates an antiphased region (primary or
+                    # secondary) by half a cycle; the 2D tool's own
+                    # antiphase option only applies to a secondary, so pass
+                    # the rotated phase and switch that option off
+                    value += 0.5
+                params[prefix + '__' + key if prefix else key] = value
+        params['cos_inclination'] = (
+            _m.cos(plotter._ray_map_inclination) if cos_inclination is not None
+            else float(likelihood.star.spacetime['cos_inclination']))
+        p2 = dict(projection_2D_kwargs or {})
+        p2['antiphase'] = False
+        style = sky_kw.get('style', 'dark')
+        if style == 'classic':
+            style = 'dark'
+        p2.setdefault('style', style)
+        fig, ax = plt.subplots(figsize=(6.5, 6.5))
+        _ptf.plot_projection_filled(params, projection_2D_model, 'I', ax=ax,
+                                    **p2)
+        files['projection_2D'] = os.path.join(root_dir, file_root + '_2D.png')
+        fig.savefig(files['projection_2D'], dpi=150,
+                    facecolor=fig.get_facecolor())
+        plt.close(fig)
+        if movie:
+            files['projection_2D_movie'] = os.path.join(root_dir,
+                                                        file_root + '_2D.mp4')
+            seconds = float((animate_kwargs or {}).get('seconds_per_cycle',
+                                                       4.0))
+            p2.pop('POV', None)
+            _ptf.animate_projection_filled(params, projection_2D_model,
+                                           filename=files['projection_2D_movie'],
+                                           n_frames=72,
+                                           fps=max(1, int(round(72 / seconds))),
+                                           **p2)
+
+    if verbose:
+        for k, v in files.items():
+            print('Wrote %s: %s' % (k, v))
+    return dict(plotter=plotter, vector=vector, log_likelihood=log_likelihood,
+                files=files)
+
+
+def _read_multinest_summary(samples_path):
+    """ Maximum-likelihood and maximum-posterior parameter vectors from a
+    MultiNest summary file (``<samples_path>summary.txt``; the first line is
+    the whole run). Each line holds the means, standard deviations,
+    maximum-likelihood and maximum-posterior values of the parameters, then
+    two more columns. (As :func:`xpsi.utilities.BackgroundTools.readSummary`,
+    without its extra dependencies.) """
+    summary = _np.atleast_2d(_np.loadtxt(samples_path + 'summary.txt'))
+    row = summary[0, :-2]
+    n = len(row) // 4
+    return row[2 * n:3 * n], row[3 * n:4 * n]
 
 
 def _integrate_energy_bands(images, energies, energy_bounds, threads=1):
