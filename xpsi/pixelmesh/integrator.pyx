@@ -462,14 +462,18 @@ def integrate(size_t numThreads,
                             ## together). BUG FIXED 2026-11: it was stored at INDEX + 1, which shifted
                             ## every sky map by one pixel in azimuth (3.6 deg about the screen centre
                             ## for N = 100), wrapping from the end of each ring onto the next.
+                            ## The cache has one row per cached phase: row `search`. BUG FIXED
+                            ## 2026-11: it was row cache_phase_indices[search] (an index into all
+                            ## phases), which writes past the end of the cache when only some
+                            ## phases are cached (time_is_space sky maps), corrupting memory.
                             if cache_intensities == 1:
                                 for search in range(N_CP):
                                     if k == <size_t> cache_phase_indices[search]:
                                         if cache_counter_E < N_CE and p == <size_t> cache_energy_indices[cache_counter_E]:
                                             if single_precision_cache == 0:
-                                                IMAGE_DUB[cache_phase_indices[search], cache_counter_E, INDEX] = I_E / energies[p]
+                                                IMAGE_DUB[search, cache_counter_E, INDEX] = I_E / energies[p]
                                             else:
-                                                IMAGE[cache_phase_indices[search], cache_counter_E, INDEX] = I_E / energies[p]
+                                                IMAGE[search, cache_counter_E, INDEX] = I_E / energies[p]
 
                 ## Centre ray: a disc of radius half the first ring radius.
                 if ORIGIN_HIT == 1:
@@ -501,9 +505,9 @@ def integrate(size_t numThreads,
                             if k == <size_t> cache_phase_indices[search]:
                                 if cache_counter_E < N_CE and p == <size_t> cache_energy_indices[cache_counter_E]:
                                     if single_precision_cache == 0:
-                                        IMAGE_DUB[cache_phase_indices[search], cache_counter_E, 0] = I_E / energies[p]
+                                        IMAGE_DUB[search, cache_counter_E, 0] = I_E / energies[p]
                                     else:
-                                        IMAGE[cache_phase_indices[search], cache_counter_E, 0] = I_E / energies[p]
+                                        IMAGE[search, cache_counter_E, 0] = I_E / energies[p]
 
                 if cache_intensities == 1:
                     for search in range(N_CP):

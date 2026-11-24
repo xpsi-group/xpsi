@@ -138,7 +138,7 @@ class PhotospherePlotter( Photosphere ):
 
         _num_rays = len(images[1])
         for i in range(2,9):
-            assert len(images[i] == _num_rays),\
+            assert len(images[i]) == _num_rays,\
                 ('Ray map: array length mismatch (array at tuple index %i is '
                  'not equal in length to array at tuple index 1).' % i)
 
@@ -147,8 +147,10 @@ class PhotospherePlotter( Photosphere ):
                  'coordinate array (array at tuple index 9).')
 
         if images[12] is not None:
-            assert images[12].shape[0] == images[0].shape[1],\
-                    ('Intensity cache dimension 0 does not match the length of '
+            # intensities may be cached at a subset of the phases (allowed
+            # for sky maps that render time in space, ``time_is_space``)
+            assert images[12].shape[0] <= images[0].shape[1],\
+                    ('Intensity cache dimension 0 exceeds the length of '
                      'dimension 1 of the specific flux array '
                      '(at tuple index 1), meaning the number of phases '
                      'is mismatched.')
@@ -549,13 +551,13 @@ class PhotospherePlotter( Photosphere ):
                 if cache_phase_indices is None:
                     cache_phase_indices = _np.arange(len(phases),
                                                       dtype=_np.int32)
-                elif not isinstance(cache_phases_indices, _np.ndarray):
+                elif not isinstance(cache_phase_indices, _np.ndarray):
                     raise TypeError('Phase indices for intensity caching '
                                     'must be supplied in a 1D numpy.ndarray.')
                 elif cache_phase_indices.dtype != _np.int32:
                     raise TypeError('Phase indices for intensity caching '
                                     'must be integers.')
-                elif not time_is_space and len(cache_phases_indices) != len(phases):
+                elif not time_is_space and len(cache_phase_indices) != len(phases):
                     raise TypeError('Sky maps must be cached at all phases.')
 
                 _req_size = 4.0 if single_precision_intensities else 8.0
