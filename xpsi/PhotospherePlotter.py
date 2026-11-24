@@ -1815,7 +1815,7 @@ class PhotospherePlotter( Photosphere ):
             if time_is_space:
                 return (phase_annotation_format % (phases[c_pidxs[idx]] / _2pi)
                         if not phase_integrated else
-                        'phases %.2f-%.2f' % tuple(phase_bounds[idx]))
+                        'Phases %.2f-%.2f' % tuple(phase_bounds[idx]))
             if band_labels is not None:
                 return band_labels[idx]
             return energy_annotation_format % energies[c_idxs[idx]]
@@ -1935,7 +1935,7 @@ class PhotospherePlotter( Photosphere ):
             else:
                 _add_colour_bar(fig, box(x_cb, y_cb0 + 0.15 * h_cb, 0.13,
                                          0.7 * h_cb), I_norm, cmap,
-                                'intensity / max' + (' (per energy)'
+                                'Intensity / max' + (' (per energy)'
                                                      if normalise_each_panel
                                                      else ''), st)
 
@@ -1982,7 +1982,7 @@ class PhotospherePlotter( Photosphere ):
                     renderer.draw(ax, T_norm, cmap, raster_values=T, phase=p,
                                   style=style, show_grid=show_grid,
                                   grid_step=grid_step,
-                                  title='surface temperature'
+                                  title='Surface temperature'
                                   + (' ' + intensity_title(i, idx)
                                      if time_is_space else ''))
                 elif kind == 'intensity':
@@ -1993,7 +1993,7 @@ class PhotospherePlotter( Photosphere ):
                                   style=style, show_grid=show_grid,
                                   show_longitudes=not phase_integrated,
                                   grid_step=grid_step,
-                                  title='intensity ' + intensity_title(i, idx))
+                                  title='Intensity ' + intensity_title(i, idx))
                 else:
                     ortho.draw(ax, T_norm, cmap, phase=p, pattern=pattern,
                                style=style, show_grid=show_grid,
@@ -2001,12 +2001,12 @@ class PhotospherePlotter( Photosphere ):
                                title='Geometric')
 
             if time_is_space:
-                label = ('bolometric' if bolometric else
+                label = ('Bolometric' if bolometric else
                          energy_annotation_format % energies[c_idxs[i]])
             elif phase_integrated:
-                label = 'phase-averaged'
+                label = 'Phase-averaged'
             else:
-                label = 'phase %.3f cycles' % (phases[c_pidxs[i]] / _2pi)
+                label = 'Phase %.3f cycles' % (phases[c_pidxs[i]] / _2pi)
             if getattr(self, '_ray_map_inclination', None) is not None:
                 label += r'    $i = %.1f^\circ$' % _np.degrees(
                                                    self._ray_map_inclination)
@@ -2286,13 +2286,13 @@ class PhotospherePlotter( Photosphere ):
                               raster_values=renderer.temperature_raster(phase,
                                                                         pattern),
                               phase=phase, style=style, show_grid=show_grid,
-                              grid_step=grid_step, title='surface temperature')
+                              grid_step=grid_step, title='Surface temperature')
             elif kind == 'intensity':
                 scale = _np.max(cube[:, energy_index, :])
                 vals = cube[phase_index, energy_index, :] / scale
                 renderer.draw(ax, I_norm, cmap, values=vals, phase=phase,
                               pattern=pattern, style=style, show_grid=show_grid,
-                              grid_step=grid_step, title='intensity')
+                              grid_step=grid_step, title='Intensity')
             else:
                 ref = self.photosphere._spacetime
                 radius = (_np.sqrt(1.0 - ref.r_s / ref.R)
@@ -2313,7 +2313,7 @@ class PhotospherePlotter( Photosphere ):
             else:
                 _add_colour_bar(fig, box(x_cb, 0.2 + 0.15 * panel_in, 0.15,
                                          0.7 * panel_in), I_norm, cmap,
-                                'intensity / max', st)
+                                'Intensity / max', st)
         return fig
 
     def _plot_sky_map_classic(self):
@@ -2760,21 +2760,21 @@ def _draw_summaries(pp_ax, spec_ax, flux, energies, phases, curve_idx, i,
             pp_ax.plot(cyc[i], prof[i], 'o', color=c, ms=5)
             spec_ax.axvline(energies[e], color=c, lw=1.0, alpha=0.8)
         spec_ax.plot(energies, flux[:, i], color=st['text'], lw=1.4,
-                     label='this phase')
+                     label='This phase')
         spec_ax.plot(energies, mean_spectrum, color=st['text'], lw=1.0,
-                     ls='--', alpha=0.6, label='phase average')
+                     ls='--', alpha=0.6, label='Phase average')
     else:
         e = i
         prof = flux[e] / _np.max(flux[e])
         pp_ax.plot(cyc, prof, color=colors[0], lw=1.6,
                    label=energy_format % energies[e])
         spec_ax.plot(energies, mean_spectrum, color=st['text'], lw=1.4,
-                     label='phase average')
+                     label='Phase average')
         spec_ax.axvline(energies[e], color=colors[0], lw=1.0)
     pp_ax.set_xlim(0.0, 1.0)
     pp_ax.set_ylim(0.0, 1.15)
-    pp_ax.set_xlabel('phase [cycles]')
-    pp_ax.set_ylabel('flux / max')
+    pp_ax.set_xlabel('Phase [cycles]')
+    pp_ax.set_ylabel('Flux / max')
     leg = pp_ax.legend(loc='lower center', ncol=max(1, len(curve_idx)),
                        frameon=False, fontsize='small')
     for t in leg.get_texts():
@@ -2789,8 +2789,8 @@ def _draw_summaries(pp_ax, spec_ax, flux, energies, phases, curve_idx, i,
     plain = FuncFormatter(lambda v, _: '%g' % v)
     spec_ax.xaxis.set_major_formatter(plain)
     spec_ax.xaxis.set_minor_formatter(FuncFormatter(lambda v, _: ''))
-    spec_ax.set_xlabel('energy [keV]')
-    spec_ax.set_ylabel(r'photons/cm$^2$/s/keV')
+    spec_ax.set_xlabel('Energy [keV]')
+    spec_ax.set_ylabel(r'Photons/cm$^2$/s/keV')
     leg = spec_ax.legend(loc='lower left', frameon=False, fontsize='small')
     for t in leg.get_texts():
         t.set_color(st['text'])
