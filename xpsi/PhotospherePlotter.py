@@ -270,7 +270,8 @@ class PhotospherePlotter( Photosphere ):
               free_memory = True,
               atm_ext="BB",
               animate_kwargs = None,
-              deactivate_verbosity = False, 
+              cos_inclination = None,
+              deactivate_verbosity = False,
               **kwargs):
         r""" Image the star as a function of phase and energy.
 
@@ -420,6 +421,13 @@ class PhotospherePlotter( Photosphere ):
             is single precision caching. Option ignored if intensities are not
             cached.
 
+        :param float cos_inclination:
+            Image the star from a different viewing angle: the cosine of the
+            observer inclination to use instead of the spacetime's
+            ``cos_inclination`` parameter, for this call only (the model is not
+            changed). ``None`` (default) uses the model's value. A cached ray
+            map is only reused if it was traced at the same inclination.
+
         :param bool generate_sky_maps:
             Generate (specific) intensity sky maps at a sequence of phases, or
             by averaging over phase. Maps can be made at one more energies
@@ -513,6 +521,11 @@ class PhotospherePlotter( Photosphere ):
         if not isinstance(energies, _np.ndarray):
             raise TypeError('Imaging energies must be in a 1D ndarray.')
 
+        # the integrator needs contiguous double arrays (e.g. not phases[::4])
+        energies = _np.ascontiguousarray(energies, dtype=_np.double)
+        if isinstance(phases, _np.ndarray):
+            phases = _np.ascontiguousarray(phases, dtype=_np.double)
+
         if sky_map_kwargs is not None:
             time_is_space = sky_map_kwargs.get('time_is_space', False)
 
@@ -575,6 +588,15 @@ class PhotospherePlotter( Photosphere ):
             else:
                 cache_intensities = False
 
+            if cos_inclination is None:
+                inclination = ref.i
+            else:
+                if not -1.0 <= cos_inclination <= 1.0:
+                    raise ValueError('cos_inclination must be in [-1, 1].')
+                inclination = _m.acos(cos_inclination)
+                yield ('Imaging at inclination %.4f rad (cos i = %.4f) instead '
+                       'of the model value.' % (inclination, cos_inclination))
+
             try:
                 self.images
             except AttributeError:
@@ -582,8 +604,10 @@ class PhotospherePlotter( Photosphere ):
                     yield ('Warning: a ray map has not been cached... '
                            'tracing new ray set')
             else:
-                # if spacetime configuration was updated
-                if ref.needs_update or not reuse_ray_map:
+                # if spacetime configuration was updated, or the ray map was
+                # traced from a different viewing angle
+                if (ref.needs_update or not reuse_ray_map
+                        or getattr(self, '_ray_map_inclination', None) != inclination):
                     # try to free up memory; CPython reference counting means
                     # this should have immediate effect
                     del self.images
@@ -605,6 +629,7 @@ class PhotospherePlotter( Photosphere ):
                     f"its moment of inertia and quadrupole coefficient are "
                     f"not implemented yet.")
 
+            _global_variables = self.global_variables
             images = _integrate(threads,
                                 ref.r_s,
                                 ref.R,
@@ -615,14 +640,14 @@ class PhotospherePlotter( Photosphere ):
                                 ref.a, # dimensionless spin
                                 ref.q, # mass quadrupole
                                 ref.d,
-                                ref.i,
+                                inclination,
                                 sqrt_num_rays,
                                 epsabs_ray,
                                 epsrel_ray,
                                 max_steps,
                                 init_step,
                                 image_plane_radial_increment_power,
-                                self.global_variables,
+                                _global_variables,
                                 energies,
                                 phases,
                                 cache_intensities,
@@ -666,6 +691,15 @@ class PhotospherePlotter( Photosphere ):
                 self.images = [images[1].T] + list(images[2:])
                 yield 'Ray tracing complete.'
                 yield 'Ray set cached.'
+            # what was imaged, for drawing the sky maps later
+            self._ray_map_inclination = inclination
+            self._imaged_global_variables = _np.array(_global_variables,
+                                                      dtype=_np.double)
+            self._imaged_default_surface = (
+                type(self).global_variables is PhotospherePlotter.global_variables
+                and len(self._imaged_global_variables) == 16)
+            self._imaged_phases = (_np.asarray(phases)[cache_phase_indices]
+                                   if cache_intensities else None)
 
             if cache_intensities:
                 yield 'Intensity caching complete.'
@@ -830,6 +864,16 @@ class PhotospherePlotter( Photosphere ):
                        tick_spacing = (0.2,1.0),
                        tick_length_scaling = 1.0,
                        dpi_scale = 1.0,
+                       style = 'dark',
+                       transparent = False,
+                       colour_by = 'temperature',
+                       log_intensity = True,
+                       intensity_decades = 2.0,
+                       show_grid = True,
+                       grid_step = 15.0,
+                       show_projection_2D = False,
+                       temperature_range = None,
+                       raster_resolution = None,
                        **kwargs):
         r""" Helper method for specific intensity sky map visualization.
 
@@ -1075,7 +1119,89 @@ class PhotospherePlotter( Photosphere ):
             relative to the default that is automatically determined based
             on the panel size.
 
+        The following options select and control the sky-map style, in the
+        look of the 2D projection tool (:mod:`xpsi.utilities.ProjectionToolFilled`).
+        The colour map is any matplotlib colour map given as ``colormap``
+        (default: inferno-based); ``panel_layout``, ``panel_indices``,
+        ``energy_bounds``, ``phase_average``, ``time_is_space``, ``phase_bounds``,
+        ``bolometric``, ``normalise_each_panel`` and
+        ``with_pulse_profile_and_spectrum`` work as described above (the
+        pulse-profile layout is not limited to three panels, and shows the
+        photon specific flux before interstellar absorption and instrument
+        response). Tick, annotation and font options other than
+        ``fontsize_scale``, ``energy_annotation_format`` and
+        ``phase_annotation_format`` apply to ``style='classic'`` only.
+
+        :param str style:
+            ``'dark'`` (default) or ``'light'``: the new style, with a lensed
+            latitude/longitude grid that rotates with the star (light-travel
+            delays included). ``'classic'``: the previous greyscale contour
+            maps.
+
+        :param bool transparent:
+            Transparent figure background (new style only).
+
+        :param colour_by:
+            ``'temperature'`` (default): the surface temperature, which needs
+            the default surface radiation field (hot regions, see
+            :func:`hot_region_global_variables`); ``'intensity'``: the observed
+            photon specific intensity at each energy (or energy band) in
+            ``panel_indices``; or a list of both, in which case the
+            temperature panel comes first. Temperature colouring is not
+            available for phase-averaged or phase-integrated maps.
+
+        :param bool log_intensity:
+            Logarithmic intensity scale (default), spanning
+            ``intensity_decades`` decades below the maximum; otherwise linear.
+            Intensities are normalised to their maximum over the imaged phases
+            (per energy if ``normalise_each_panel``).
+
+        :param float intensity_decades:
+            Range of the logarithmic intensity scale in decades.
+
+        :param bool show_grid:
+            Draw the latitude/longitude grid.
+
+        :param float grid_step:
+            Grid spacing in degrees.
+
+        :param bool show_projection_2D:
+            Add a panel showing the same star without light bending (an
+            orthographic projection of a sphere, at the size it would have
+            without gravity), coloured by temperature, for comparison.
+
+        :param tuple temperature_range:
+            (min, max) of :math:`\log_{10}(T\,[\mathrm{K}])` for the colour
+            scale; by default the hot-region temperatures, padded by 0.05 dex.
+
+        :param int raster_resolution:
+            Pixels per side used to draw each panel (default: from the panel
+            size and dpi).
+
         """
+        if style != 'classic':
+            for _message in self._styled_sky_maps(
+                    _file_root, _phases, _energies, _c_idxs, _c_pidxs, _redraw,
+                    threads=threads,
+                    with_pulse_profile_and_spectrum=with_pulse_profile_and_spectrum,
+                    time_is_space=time_is_space, panel_layout=panel_layout,
+                    panel_indices=panel_indices, phase_average=phase_average,
+                    bolometric=bolometric, energy_bounds=energy_bounds,
+                    phase_bounds=phase_bounds,
+                    normalise_each_panel=normalise_each_panel,
+                    energy_annotation_format=energy_annotation_format,
+                    phase_annotation_format=phase_annotation_format,
+                    colormap=colormap, figsize=figsize, usetex=usetex,
+                    fontsize_scale=fontsize_scale, dpi_scale=dpi_scale,
+                    style=style, transparent=transparent, colour_by=colour_by,
+                    log_intensity=log_intensity,
+                    intensity_decades=intensity_decades, show_grid=show_grid,
+                    grid_step=grid_step, show_projection_2D=show_projection_2D,
+                    temperature_range=temperature_range,
+                    raster_resolution=raster_resolution):
+                yield _message
+            return
+
         file_root = _file_root
         phases = _phases
         energies = _energies
@@ -1551,6 +1677,310 @@ class PhotospherePlotter( Photosphere ):
 
         yield figsize, dpi, num_frames
 
+    def _styled_sky_maps(self, file_root, phases, energies, c_idxs, c_pidxs,
+                         redraw, threads=1,
+                         with_pulse_profile_and_spectrum=False,
+                         time_is_space=False, panel_layout=None,
+                         panel_indices=None, phase_average=False,
+                         bolometric=False, energy_bounds=None,
+                         phase_bounds=None, normalise_each_panel=True,
+                         energy_annotation_format='[%.1f keV]',
+                         phase_annotation_format='[%.1f cycles]',
+                         colormap=None, figsize=None, usetex=False,
+                         fontsize_scale=1.0, dpi_scale=1.0, style='dark',
+                         transparent=False, colour_by='temperature',
+                         log_intensity=True, intensity_decades=2.0,
+                         show_grid=True, grid_step=15.0,
+                         show_projection_2D=False, temperature_range=None,
+                         raster_resolution=None):
+        """ Sky maps in the style of the 2D projection tool (generator; the
+        last item yielded is ``(figsize, dpi, num_frames)``). See
+        :meth:`_generate_sky_maps` for the arguments. """
+        from xpsi.utilities.SkyMapRenderer import (SkyMapRenderer,
+                                                   OrthographicRenderer,
+                                                   surface_log_temperature,
+                                                   temperature_norm,
+                                                   figure_background,
+                                                   style_colours,
+                                                   INFERNO_DARK_CMAP)
+        from matplotlib.colors import Normalize, LogNorm
+        from matplotlib.cm import ScalarMappable
+
+        st = style_colours(style)
+        cmap = colormap if colormap is not None else INFERNO_DARK_CMAP
+        if isinstance(cmap, str):
+            cmap = plt.get_cmap(cmap)
+        elif isinstance(cmap, (list, tuple)):
+            cmap = cmap[0]
+
+        kinds = [colour_by] if isinstance(colour_by, str) else list(colour_by)
+        for kind in kinds:
+            if kind not in ('temperature', 'intensity'):
+                raise ValueError("colour_by must be 'temperature', 'intensity', "
+                                 "or a list of these.")
+
+        images = self.images[-1]
+        if images is None:
+            raise ValueError('You need to cache intensity sky maps in the image '
+                             'function if you want to plot them.')
+        images = _np.asarray(images, dtype=_np.double)
+        if time_is_space:  # frames over energies, panels over phases
+            images = _np.transpose(images, (1, 0, 2))
+
+        # ---- panel intensities: energy bands, phase averaging, etc.
+        phase_integrated = False  # panels/frames not at a single phase
+        band_labels = None
+        if not time_is_space and energy_bounds:
+            images = _integrate_energy_bands(images, energies, energy_bounds,
+                                             threads)
+            band_labels = ['%.2f-%.2f keV' % tuple(b) for b in energy_bounds]
+        if not time_is_space and phase_average:
+            if phases[0] != 0.0 or phases[-1] != _2pi:
+                raise ValueError('Minimum and maximum phases at which star is '
+                                 'imaged must be zero and unity if you are '
+                                 'phase averaging.')
+            images = _average_over_phase(images, phases)
+            phase_integrated = True
+        if time_is_space and phase_bounds:
+            images = _integrate_phase_intervals(images, phases, phase_bounds)
+            phase_integrated = True
+        if time_is_space and bolometric:
+            images = _np.transpose(
+                _integrate_energy_bands(_np.transpose(images, (1, 0, 2)),
+                                        energies,
+                                        [(energies[0], energies[-1])],
+                                        threads), (1, 0, 2))
+
+        if panel_indices is None:
+            panel_indices = list(range(images.shape[1]))
+        panel_indices = list(panel_indices)
+
+        # ---- what can be drawn
+        gv = getattr(self, '_imaged_global_variables', None)
+        default_surface = getattr(self, '_imaged_default_surface', False)
+        pattern = None
+        if gv is not None and default_surface:
+            pattern = lambda th, az: surface_log_temperature(th, az, gv)
+
+        if 'temperature' in kinds and (pattern is None or phase_integrated):
+            kinds.remove('temperature')
+            if pattern is None:
+                yield ('Warning: temperature colouring needs the default '
+                       'surface radiation field (hot regions); colouring by '
+                       'intensity instead.')
+            else:
+                yield ('Warning: temperature colouring is not meaningful for '
+                       'phase-averaged or phase-integrated sky maps; colouring '
+                       'by intensity instead.')
+            if 'intensity' not in kinds:
+                kinds.append('intensity')
+        if show_projection_2D and (pattern is None or time_is_space
+                                   or phase_integrated):
+            show_projection_2D = False
+            yield ('Warning: the 2D projection panel needs the default surface '
+                   'radiation field and a single phase per frame; omitted.')
+
+        def frame_phase(i, idx):
+            if phase_integrated:
+                return 0.0
+            return phases[c_pidxs[idx]] if time_is_space else phases[c_pidxs[i]]
+
+        def intensity_title(i, idx):
+            if time_is_space:
+                return (phase_annotation_format % (phases[c_pidxs[idx]] / _2pi)
+                        if not phase_integrated else
+                        'phases %.2f-%.2f' % tuple(phase_bounds[idx]))
+            if band_labels is not None:
+                return band_labels[idx]
+            return energy_annotation_format % energies[c_idxs[idx]]
+
+        # panels: (kind, index into the panel axis of images)
+        panels = []
+        if time_is_space:
+            for idx in panel_indices:
+                for kind in kinds:
+                    panels.append((kind, idx))
+        else:
+            if 'temperature' in kinds:
+                panels.append(('temperature', None))
+            if 'intensity' in kinds:
+                panels.extend(('intensity', idx) for idx in panel_indices)
+        if show_projection_2D:
+            panels.append(('projection', None))
+
+        num_frames = images.shape[0]
+
+        # ---- layout (inches)
+        n = len(panels)
+        if panel_layout is None:
+            ncol = min(n, 4) if not with_pulse_profile_and_spectrum else n
+            nrow = int(_m.ceil(n / float(ncol)))
+        else:
+            nrow, ncol = panel_layout
+            if nrow * ncol < n:
+                raise ValueError('There are too few panels for the requested '
+                                 'number of sky maps.')
+        panel_in = 4.0
+        if figsize is not None and figsize != (10, 10):
+            panel_in = max(2.0, min(figsize[0] / (ncol + 0.6), 8.0))
+        pad_in = 0.25 * panel_in
+        title_in = 0.95
+        cbar_kinds = []
+        if any(k in ('temperature', 'projection') for k, _ in panels):
+            cbar_kinds.append('temperature')
+        if any(k == 'intensity' for k, _ in panels):
+            cbar_kinds.append('intensity')
+        cbar_in = 0.95 * len(cbar_kinds)
+        pp_in = 0.75 * panel_in if with_pulse_profile_and_spectrum else 0.0
+        width = ncol * panel_in + (ncol - 1) * pad_in * 0.4 + cbar_in + 0.4
+        height = (title_in + nrow * panel_in + (nrow - 1) * pad_in
+                  + (pp_in + pad_in if pp_in else 0.0) + 0.3)
+        figsize = (width, height)
+        dpi = 100.0 * dpi_scale
+
+        if not redraw:
+            yield figsize, dpi, num_frames
+            return
+
+        rcParams['text.usetex'] = usetex
+        rcParams['font.size'] = 11.0 * fontsize_scale * panel_in / 4.0
+
+        # ---- renderers and colour scales
+        X, Y = self.images[1], self.images[2]
+        if raster_resolution is None:
+            raster_resolution = int(min(max(panel_in * dpi, 300), 1200))
+        renderer = SkyMapRenderer(X, Y, self.images[3], self.images[4],
+                                  self.images[6], self.images[5],
+                                  resolution=raster_resolution)
+        ortho = None
+        if show_projection_2D:
+            ref = self.photosphere._spacetime
+            radius = (_np.sqrt(1.0 - ref.r_s / ref.R) if ref.R > 1.5 * ref.r_s
+                      else ref.R / (_np.sqrt(3.0) * 1.5 * ref.r_s))
+            ortho = OrthographicRenderer(getattr(self, '_ray_map_inclination',
+                                                 ref.i),
+                                         radius, renderer.L,
+                                         resolution=raster_resolution)
+
+        T_norm = (Normalize(*temperature_range) if temperature_range is not None
+                  else (temperature_norm(gv) if gv is not None else None))
+        I_norm = (LogNorm(10.0 ** (-float(intensity_decades)), 1.0)
+                  if log_intensity else Normalize(0.0, 1.0))
+
+        def intensity_scale(i, idx):
+            if not normalise_each_panel:
+                return _np.max(images)
+            if time_is_space:  # per energy (frame), over phases
+                return _np.max(images[i])
+            return _np.max(images[:, idx, :])  # per energy, over phases
+
+        # ---- figure
+        fig = Figure(figsize=figsize)
+        FigureCanvas(fig)
+        figure_background(fig, style, transparent)
+
+        def box(x_in, y_in, w_in, h_in):
+            return [x_in / width, y_in / height, w_in / width, h_in / height]
+
+        y_top = height - title_in
+        axes = []
+        for k in range(n):
+            r, c = divmod(k, ncol)
+            x0 = 0.2 + c * (panel_in + pad_in * 0.4)
+            y0 = y_top - (r + 1) * panel_in - r * pad_in
+            axes.append(fig.add_axes(box(x0, y0, panel_in, panel_in)))
+        x_cb = 0.2 + ncol * panel_in + (ncol - 1) * pad_in * 0.4 + 0.25
+        y_cb0 = y_top - nrow * panel_in - (nrow - 1) * pad_in
+        h_cb = nrow * panel_in + (nrow - 1) * pad_in
+        for j, ckind in enumerate(cbar_kinds):
+            cax = fig.add_axes(box(x_cb + j * 0.95, y_cb0 + 0.15 * h_cb, 0.13,
+                                   0.7 * h_cb))
+            if ckind == 'temperature':
+                norm, label = T_norm, r'$\log_{10}(T\;[\mathrm{K}])$'
+            else:
+                norm = I_norm
+                label = ('intensity / max' + (' (per energy)'
+                                              if normalise_each_panel else ''))
+            cb = fig.colorbar(ScalarMappable(norm=norm, cmap=cmap), cax=cax)
+            cb.set_label(label, color=st['text'])
+            cb.ax.tick_params(colors=st['text'], which='both')
+            cb.outline.set_edgecolor(st['text'])
+
+        if with_pulse_profile_and_spectrum:
+            flux = _np.asarray(self.images[0], dtype=_np.double)  # E x phase
+            w_pp = 0.62 * (width - 0.6)
+            y_pp = 0.55
+            pp_ax = fig.add_axes(box(0.75, y_pp, w_pp - 0.55, pp_in - 0.35))
+            spec_ax = fig.add_axes(box(0.75 + w_pp + 0.45, y_pp,
+                                       width - w_pp - 1.6, pp_in - 0.35))
+            line_colors = ['#ffb000', '#fe6100', '#dc267f', '#785ef0',
+                           '#648fff', '#a0d468']
+            if time_is_space:
+                curve_idx = []
+            else:
+                curve_idx = [c_idxs[idx] for idx in panel_indices
+                             if band_labels is None]
+                if not curve_idx:
+                    curve_idx = list(c_idxs[:3])
+
+        # ---- frames
+        for i in range(num_frames):
+            if i == 0:
+                yield 'Rendering %i frame%s' % (num_frames,
+                                                's' if num_frames > 1 else '')
+            for ax in axes:
+                ax.clear()
+            for ax, (kind, idx) in zip(axes, panels):
+                p = frame_phase(i, idx if idx is not None else 0)
+                if kind == 'temperature':
+                    T = renderer.temperature_raster(p, pattern)
+                    renderer.draw(ax, T_norm, cmap, raster_values=T, phase=p,
+                                  style=style, show_grid=show_grid,
+                                  grid_step=grid_step,
+                                  title='surface temperature'
+                                  + (' ' + intensity_title(i, idx)
+                                     if time_is_space else ''))
+                elif kind == 'intensity':
+                    scale = intensity_scale(i, idx)
+                    vals = images[i, idx, :] / scale if scale > 0.0 else images[i, idx, :]
+                    renderer.draw(ax, I_norm, cmap, values=vals, phase=p,
+                                  pattern=pattern if not phase_integrated else None,
+                                  style=style, show_grid=show_grid,
+                                  show_longitudes=not phase_integrated,
+                                  grid_step=grid_step,
+                                  title='intensity ' + intensity_title(i, idx))
+                else:
+                    ortho.draw(ax, T_norm, cmap, phase=p, pattern=pattern,
+                               style=style, show_grid=show_grid,
+                               grid_step=grid_step,
+                               title='no light bending')
+
+            if time_is_space:
+                label = ('bolometric' if bolometric else
+                         energy_annotation_format % energies[c_idxs[i]])
+            elif phase_integrated:
+                label = 'phase-averaged'
+            else:
+                label = 'phase %.3f cycles' % (phases[c_pidxs[i]] / _2pi)
+            if getattr(self, '_ray_map_inclination', None) is not None:
+                label += r'    $i = %.1f^\circ$' % _np.degrees(
+                                                   self._ray_map_inclination)
+            for t in list(fig.texts):
+                t.remove()
+            fig.text(0.5, 1.0 - 0.28 / height, label, color=st['text'],
+                     ha='center', va='center', fontsize=rcParams['font.size'] * 1.2)
+
+            if with_pulse_profile_and_spectrum:
+                _draw_summaries(pp_ax, spec_ax, flux, energies, phases,
+                                curve_idx, i, time_is_space, line_colors, st,
+                                energy_annotation_format)
+
+            fig.savefig(file_root + '_%i.png' % i, dpi=dpi,
+                        facecolor=fig.get_facecolor(), transparent=transparent)
+
+        plt.close(fig)
+        yield figsize, dpi, num_frames
+
     @staticmethod
     @make_verbose('Animating intensity sky maps', 'Intensity sky maps animated')
     def _animate(_file_root, _num_frames, _figsize, _dpi,
@@ -1598,7 +2028,9 @@ class PhotospherePlotter( Photosphere ):
         figsize = _figsize
         dpi = _dpi
 
-        fig = plt.figure(figsize = figsize)
+        # dark backing, so that transparent frames do not end up on white
+        fig = plt.figure(figsize = figsize,
+                         facecolor = kwargs.get('facecolor', 'black'))
         ax = plt.subplot(111)
         plt.axis('off')
         fig.subplots_adjust(left=0, bottom=0, right=1, top=1,
@@ -1694,10 +2126,144 @@ class PhotospherePlotter( Photosphere ):
 
         return phi, phi_lvls, intensity, intensity_lvls
 
-    def plot_sky_map(self):
-        """Plot the photon specific intensity sky map with a normalized
-         temperature colorbar.
+    def plot_sky_map(self, phase_index=0, energy_index=0,
+                     colour_by='temperature', style='dark', transparent=False,
+                     colormap=None, log_intensity=True, intensity_decades=2.0,
+                     show_grid=True, grid_step=15.0, show_projection_2D=False,
+                     temperature_range=None, figsize=None, resolution=800):
+        """ Plot a single sky map from the cached images.
+
+        :param int phase_index: Index into the cached phases.
+        :param int energy_index: Index into the cached energies (for
+            intensity colouring).
+        :param colour_by: ``'temperature'`` (default; the default surface
+            radiation field only), ``'intensity'`` (observed photon specific
+            intensity, normalised to its maximum over the cached phases), or a
+            list of both.
+        :param str style: ``'dark'`` (default), ``'light'``, or ``'classic'``
+            for the previous look (intensity at the first cached phase and
+            energy, orange colour map).
+        :param bool transparent: Transparent figure background.
+        :param colormap: Any matplotlib colour map (default: inferno-based).
+        :param bool log_intensity: Logarithmic intensity scale spanning
+            ``intensity_decades`` decades (default), or linear.
+        :param bool show_projection_2D: Add the same star without light
+            bending, for comparison (temperature colouring).
+        :param temperature_range: (min, max) of log10 T for the colour scale.
+
+        :returns: The figure.
         """
+        if style == 'classic':
+            return self._plot_sky_map_classic()
+
+        from xpsi.utilities.SkyMapRenderer import (SkyMapRenderer,
+                                                   OrthographicRenderer,
+                                                   surface_log_temperature,
+                                                   temperature_norm,
+                                                   figure_background,
+                                                   style_colours,
+                                                   INFERNO_DARK_CMAP)
+        from matplotlib.colors import Normalize, LogNorm
+        from matplotlib.cm import ScalarMappable
+
+        if self.images[-1] is None:
+            raise ValueError('You need to cache intensity sky maps in the image '
+                             'function if you want to plot them.')
+        st = style_colours(style)
+        cmap = colormap if colormap is not None else INFERNO_DARK_CMAP
+        if isinstance(cmap, str):
+            cmap = plt.get_cmap(cmap)
+        kinds = [colour_by] if isinstance(colour_by, str) else list(colour_by)
+
+        gv = getattr(self, '_imaged_global_variables', None)
+        pattern = None
+        if gv is not None and getattr(self, '_imaged_default_surface', False):
+            pattern = lambda th, az: surface_log_temperature(th, az, gv)
+        if pattern is None and 'temperature' in kinds:
+            _warning('Temperature colouring needs the default surface '
+                     'radiation field; colouring by intensity instead.')
+            kinds = ['intensity']
+        if pattern is None:
+            show_projection_2D = False
+
+        phases = getattr(self, '_imaged_phases', None)
+        phase = 0.0 if phases is None else phases[phase_index]
+
+        renderer = SkyMapRenderer(self.images[1], self.images[2],
+                                  self.images[3], self.images[4],
+                                  self.images[6], self.images[5],
+                                  resolution=resolution)
+        panels = list(kinds) + (['projection'] if show_projection_2D else [])
+        n = len(panels)
+        cbars = []
+        if 'temperature' in panels or 'projection' in panels:
+            cbars.append('temperature')
+        if 'intensity' in panels:
+            cbars.append('intensity')
+        panel_in, cbar_in, top_in = 5.0, 1.15, 0.6
+        width = 0.2 + n * panel_in + 0.15 * (n - 1) + cbar_in * len(cbars) + 0.3
+        height = panel_in + top_in + 0.2
+        if figsize is not None:
+            scale = figsize[0] / width
+            width, height = figsize[0], height * scale
+            panel_in, cbar_in, top_in = (panel_in * scale, cbar_in * scale,
+                                         top_in * scale)
+        fig = plt.figure(figsize=(width, height))
+        figure_background(fig, style, transparent)
+
+        def box(x, y, w, h):
+            return [x / width, y / height, w / width, h / height]
+
+        axes = [fig.add_axes(box(0.2 + k * (panel_in + 0.15), 0.2, panel_in,
+                                 panel_in)) for k in range(n)]
+        x_cb = 0.2 + n * panel_in + 0.15 * (n - 1) + 0.3
+
+        T_norm = (Normalize(*temperature_range) if temperature_range is not None
+                  else (temperature_norm(gv) if gv is not None else None))
+        I_norm = (LogNorm(10.0 ** (-float(intensity_decades)), 1.0)
+                  if log_intensity else Normalize(0.0, 1.0))
+        cube = _np.asarray(self.images[-1], dtype=_np.double)
+
+        for ax, kind in zip(axes, panels):
+            if kind == 'temperature':
+                renderer.draw(ax, T_norm, cmap,
+                              raster_values=renderer.temperature_raster(phase,
+                                                                        pattern),
+                              phase=phase, style=style, show_grid=show_grid,
+                              grid_step=grid_step, title='surface temperature')
+            elif kind == 'intensity':
+                scale = _np.max(cube[:, energy_index, :])
+                vals = cube[phase_index, energy_index, :] / scale
+                renderer.draw(ax, I_norm, cmap, values=vals, phase=phase,
+                              pattern=pattern, style=style, show_grid=show_grid,
+                              grid_step=grid_step, title='intensity')
+            else:
+                ref = self.photosphere._spacetime
+                radius = (_np.sqrt(1.0 - ref.r_s / ref.R)
+                          if ref.R > 1.5 * ref.r_s
+                          else ref.R / (_np.sqrt(3.0) * 1.5 * ref.r_s))
+                OrthographicRenderer(getattr(self, '_ray_map_inclination', ref.i),
+                                     radius, renderer.L,
+                                     resolution=resolution).draw(
+                    ax, T_norm, cmap, phase=phase, pattern=pattern, style=style,
+                    show_grid=show_grid, grid_step=grid_step,
+                    title='no light bending')
+
+        for j, ckind in enumerate(cbars):
+            cax = fig.add_axes(box(x_cb + j * cbar_in, 0.2 + 0.15 * panel_in,
+                                   0.15, 0.7 * panel_in))
+            norm, label = ((T_norm, r'$\log_{10}(T\;[\mathrm{K}])$')
+                           if ckind == 'temperature'
+                           else (I_norm, 'intensity / max'))
+            cb = fig.colorbar(ScalarMappable(norm=norm, cmap=cmap), cax=cax)
+            cb.set_label(label, color=st['text'])
+            cb.ax.tick_params(colors=st['text'], which='both')
+            cb.outline.set_edgecolor(st['text'])
+        return fig
+
+    def _plot_sky_map_classic(self):
+        """ The previous single sky map (intensity at the first cached phase
+        and energy; orange colour map). """
 
         phi, phi_lvls, intensity, intensity_lvls = self._prepare_sky_map_data()
 
@@ -1746,7 +2312,145 @@ class PhotospherePlotter( Photosphere ):
         ticks = intensity_lvls[0] + fractions * (intensity_lvls[-1] - intensity_lvls[0])
         cbar = fig.colorbar(hotspots, ticks=ticks)
         cbar.ax.set_yticklabels(['0','0.2', '0.4', '0.6', '0.8', '1'])
+        return fig
 
+
+
+def _integrate_energy_bands(images, energies, energy_bounds, threads=1):
+    """ Integrate sky-map intensities [frame, energy, ray] over energy bands
+    (keV); returns [frame, band, ray]. """
+    if len(energies) < 5:
+        raise ValueError('Integrating sky maps over energy needs intensities '
+                         'cached at five or more energies (the default '
+                         'interpolant needs at least five points).')
+    for bounds in energy_bounds:
+        if bounds[0] > bounds[1]:
+            raise ValueError('Energy bounds in a tuple must be ordered.')
+        for bound in bounds:
+            if not energies[0] <= bound <= energies[-1]:
+                raise ValueError('Extrapolation would be required.')
+    out = _np.zeros((images.shape[0], len(energy_bounds), images.shape[2]),
+                    dtype=_np.double)
+    log_E = _np.log10(energies)
+    for i in range(images.shape[0]):
+        intensities = _np.ascontiguousarray(images[i], dtype=_np.double)
+        for k, bounds in enumerate(energy_bounds):
+            out[i, k, :] = energy_integrator(threads, intensities, log_E,
+                                             _np.log10(_np.array(bounds)))[0, :]
+    return out
+
+
+def _average_over_phase(images, phases):
+    """ Average sky-map intensities [phase, energy, ray] over one rotation
+    (phases in radians, from 0 to 2 pi); returns [1, energy, ray]. """
+    if len(phases) < 5:
+        raise ValueError('Integrating sky maps over phase needs intensities '
+                         'cached at five or more phases (the default '
+                         'interpolant needs at least five points).')
+    out = _np.zeros((1,) + images.shape[1:], dtype=_np.double)
+    for e in range(images.shape[1]):
+        intensities = _np.ascontiguousarray(images[:, e, :].T, dtype=_np.double)
+        out[0, e, :] = phase_integrator(1.0, _np.array([0.0, 1.0]), intensities,
+                                        phases / _2pi, 0.0)[:, 0]
+    return out
+
+
+def _integrate_phase_intervals(images, phases, phase_bounds):
+    """ Integrate sky-map intensities [energy, phase, ray] over phase intervals
+    (radians); returns [energy, interval, ray]. """
+    if len(phases) < 5:
+        raise ValueError('Integrating sky maps over phase needs intensities '
+                         'cached at five or more phases (the default '
+                         'interpolant needs at least five points).')
+    for bounds in phase_bounds:
+        if bounds[0] > bounds[1]:
+            raise ValueError('Phase bounds in a tuple must be ordered.')
+        for bound in bounds:
+            if not phases[0] <= bound <= phases[-1]:
+                raise ValueError('Extrapolation would be required.')
+    out = _np.zeros((images.shape[0], len(phase_bounds), images.shape[2]),
+                    dtype=_np.double)
+    for e in range(images.shape[0]):
+        intensities = _np.ascontiguousarray(images[e].T, dtype=_np.double)
+        for k, bounds in enumerate(phase_bounds):
+            out[e, k, :] = phase_integrator(1.0, _np.array(bounds) / _2pi,
+                                            intensities, phases / _2pi,
+                                            0.0)[:, 0]
+    return out
+
+
+def _style_summary_axes(ax, st):
+    ax.patch.set_alpha(0.0)
+    for spine in ax.spines.values():
+        spine.set_edgecolor(st['text'])
+        spine.set_alpha(0.6)
+    ax.tick_params(colors=st['text'], which='both')
+    ax.xaxis.label.set_color(st['text'])
+    ax.yaxis.label.set_color(st['text'])
+
+
+def _draw_summaries(pp_ax, spec_ax, flux, energies, phases, curve_idx, i,
+                    time_is_space, colors, st, energy_format):
+    """ Pulse profile(s) and spectrum beside a styled sky-map frame.
+
+    ``flux`` is the photon specific flux [energy, phase] (before interstellar
+    absorption and instrument response). Not ``time_is_space``: pulse profiles
+    at the energies ``curve_idx`` with a marker at the frame's phase ``i``, and
+    the spectrum at that phase (solid) with the phase average (dashed).
+    ``time_is_space``: the pulse profile at the frame's energy and the
+    phase-averaged spectrum with a marker at that energy.
+    """
+    pp_ax.clear()
+    spec_ax.clear()
+    cyc = phases / _2pi
+    mean_spectrum = _np.mean(flux[:, :-1] if cyc[-1] == 1.0 and cyc[0] == 0.0
+                             else flux, axis=1)
+    if not time_is_space:
+        for j, e in enumerate(curve_idx):
+            c = colors[j % len(colors)]
+            prof = flux[e] / _np.max(flux[e])
+            pp_ax.plot(cyc, prof, color=c, lw=1.0, alpha=0.35)
+            pp_ax.plot(cyc[:i + 1], prof[:i + 1], color=c, lw=1.6,
+                       label=energy_format % energies[e])
+            pp_ax.plot(cyc[i], prof[i], 'o', color=c, ms=5)
+            spec_ax.axvline(energies[e], color=c, lw=1.0, alpha=0.8)
+        spec_ax.plot(energies, flux[:, i], color=st['text'], lw=1.4,
+                     label='this phase')
+        spec_ax.plot(energies, mean_spectrum, color=st['text'], lw=1.0,
+                     ls='--', alpha=0.6, label='phase average')
+    else:
+        e = i
+        prof = flux[e] / _np.max(flux[e])
+        pp_ax.plot(cyc, prof, color=colors[0], lw=1.6,
+                   label=energy_format % energies[e])
+        spec_ax.plot(energies, mean_spectrum, color=st['text'], lw=1.4,
+                     label='phase average')
+        spec_ax.axvline(energies[e], color=colors[0], lw=1.0)
+    pp_ax.set_xlim(0.0, 1.0)
+    pp_ax.set_ylim(0.0, 1.15)
+    pp_ax.set_xlabel('phase [cycles]')
+    pp_ax.set_ylabel('flux / max')
+    leg = pp_ax.legend(loc='lower center', ncol=max(1, len(curve_idx)),
+                       frameon=False, fontsize='small')
+    for t in leg.get_texts():
+        t.set_color(st['text'])
+    spec_ax.set_xscale('log')
+    spec_ax.set_yscale('log')
+    spec_ax.set_xlim(energies[0], energies[-1])
+    positive = flux[flux > 0.0]
+    if positive.size:
+        spec_ax.set_ylim(_np.max(positive) * 1.0e-4, _np.max(positive) * 3.0)
+    from matplotlib.ticker import FuncFormatter
+    plain = FuncFormatter(lambda v, _: '%g' % v)
+    spec_ax.xaxis.set_major_formatter(plain)
+    spec_ax.xaxis.set_minor_formatter(FuncFormatter(lambda v, _: ''))
+    spec_ax.set_xlabel('energy [keV]')
+    spec_ax.set_ylabel(r'photons/cm$^2$/s/keV')
+    leg = spec_ax.legend(loc='lower left', frameon=False, fontsize='small')
+    for t in leg.get_texts():
+        t.set_color(st['text'])
+    _style_summary_axes(pp_ax, st)
+    _style_summary_axes(spec_ax, st)
 
 
 def _intensity_levels(intensities, num_levels, add_zero_intensity_level):
