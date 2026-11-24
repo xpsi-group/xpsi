@@ -874,6 +874,8 @@ class PhotospherePlotter( Photosphere ):
                        show_projection_2D = False,
                        temperature_range = None,
                        raster_resolution = None,
+                       show_pulse_profile = False,
+                       show_spectrum = False,
                        **kwargs):
         r""" Helper method for specific intensity sky map visualization.
 
@@ -1166,9 +1168,26 @@ class PhotospherePlotter( Photosphere ):
             Grid spacing in degrees.
 
         :param bool show_projection_2D:
-            Add a panel showing the same star without light bending (an
+            Add a "Geometric" panel: the same star without light bending (an
             orthographic projection of a sphere, at the size it would have
             without gravity), coloured by temperature, for comparison.
+
+        :param bool show_pulse_profile:
+            Show the pulse profile(s) below the sky maps, with a marker at the
+            frame's phase.
+
+        :param bool show_spectrum:
+            Show the spectrum at the frame's phase (and the phase average)
+            below the sky maps. ``with_pulse_profile_and_spectrum=True`` is
+            the same as setting both. The curves are for the energies of the
+            intensity panels (or ``panel_indices``, if given), otherwise for
+            three energies spread over those imaged; they are the photon
+            specific flux before interstellar absorption and instrument
+            response.
+
+        Panels are chosen independently: for example
+        ``colour_by='temperature', show_spectrum=True`` gives just the
+        temperature map and the spectrum.
 
         :param tuple temperature_range:
             (min, max) of :math:`\log_{10}(T\,[\mathrm{K}])` for the colour
@@ -1198,7 +1217,11 @@ class PhotospherePlotter( Photosphere ):
                     intensity_decades=intensity_decades, show_grid=show_grid,
                     grid_step=grid_step, show_projection_2D=show_projection_2D,
                     temperature_range=temperature_range,
-                    raster_resolution=raster_resolution):
+                    raster_resolution=raster_resolution,
+                    show_pulse_profile=(show_pulse_profile
+                                        or with_pulse_profile_and_spectrum),
+                    show_spectrum=(show_spectrum
+                                   or with_pulse_profile_and_spectrum)):
                 yield _message
             return
 
@@ -1692,7 +1715,8 @@ class PhotospherePlotter( Photosphere ):
                          log_intensity=True, intensity_decades=2.0,
                          show_grid=True, grid_step=15.0,
                          show_projection_2D=False, temperature_range=None,
-                         raster_resolution=None):
+                         raster_resolution=None, show_pulse_profile=False,
+                         show_spectrum=False):
         """ Sky maps in the style of the 2D projection tool (generator; the
         last item yielded is ``(figsize, dpi, num_frames)``). See
         :meth:`_generate_sky_maps` for the arguments. """
@@ -1751,6 +1775,7 @@ class PhotospherePlotter( Photosphere ):
                                         [(energies[0], energies[-1])],
                                         threads), (1, 0, 2))
 
+        panel_indices_given = panel_indices is not None
         if panel_indices is None:
             panel_indices = list(range(images.shape[1]))
         panel_indices = list(panel_indices)
@@ -1813,7 +1838,7 @@ class PhotospherePlotter( Photosphere ):
         # ---- layout (inches)
         n = len(panels)
         if panel_layout is None:
-            ncol = min(n, 4) if not with_pulse_profile_and_spectrum else n
+            ncol = min(n, 4)
             nrow = int(_m.ceil(n / float(ncol)))
         else:
             nrow, ncol = panel_layout
@@ -1831,8 +1856,13 @@ class PhotospherePlotter( Photosphere ):
         if any(k == 'intensity' for k, _ in panels):
             cbar_kinds.append('intensity')
         cbar_in = 0.95 * len(cbar_kinds)
-        pp_in = 0.75 * panel_in if with_pulse_profile_and_spectrum else 0.0
-        width = ncol * panel_in + (ncol - 1) * pad_in * 0.4 + cbar_in + 0.4
+        summaries = [name for name, on in (('pulse_profile', show_pulse_profile),
+                                           ('spectrum', show_spectrum)) if on]
+        pp_in = 0.75 * panel_in if summaries else 0.0
+        content_width = ncol * panel_in + (ncol - 1) * pad_in * 0.4 + cbar_in + 0.4
+        # the pulse profile and spectrum need some width; centre the sky maps
+        width = max(content_width, {0: 0.0, 1: 7.0, 2: 10.0}[len(summaries)])
+        x_left = 0.2 + 0.5 * (width - content_width)
         height = (title_in + nrow * panel_in + (nrow - 1) * pad_in
                   + (pp_in + pad_in if pp_in else 0.0) + 0.3)
         figsize = (width, height)
@@ -1886,10 +1916,10 @@ class PhotospherePlotter( Photosphere ):
         axes = []
         for k in range(n):
             r, c = divmod(k, ncol)
-            x0 = 0.2 + c * (panel_in + pad_in * 0.4)
+            x0 = x_left + c * (panel_in + pad_in * 0.4)
             y0 = y_top - (r + 1) * panel_in - r * pad_in
             axes.append(fig.add_axes(box(x0, y0, panel_in, panel_in)))
-        x_cb = 0.2 + ncol * panel_in + (ncol - 1) * pad_in * 0.4 + 0.25
+        x_cb = x_left + ncol * panel_in + (ncol - 1) * pad_in * 0.4 + 0.25
         y_cb0 = y_top - nrow * panel_in - (nrow - 1) * pad_in
         h_cb = nrow * panel_in + (nrow - 1) * pad_in
         for j, ckind in enumerate(cbar_kinds):
@@ -1906,22 +1936,34 @@ class PhotospherePlotter( Photosphere ):
             cb.ax.tick_params(colors=st['text'], which='both')
             cb.outline.set_edgecolor(st['text'])
 
-        if with_pulse_profile_and_spectrum:
+        pp_ax = spec_ax = None
+        if summaries:
             flux = _np.asarray(self.images[0], dtype=_np.double)  # E x phase
-            w_pp = 0.62 * (width - 0.6)
-            y_pp = 0.55
-            pp_ax = fig.add_axes(box(0.75, y_pp, w_pp - 0.55, pp_in - 0.35))
-            spec_ax = fig.add_axes(box(0.75 + w_pp + 0.45, y_pp,
-                                       width - w_pp - 1.6, pp_in - 0.35))
+            y_pp, h_pp = 0.55, pp_in - 0.35
+            if len(summaries) == 2:
+                w_pp = 0.62 * (width - 0.6)
+                pp_ax = fig.add_axes(box(0.75, y_pp, w_pp - 0.55, h_pp))
+                spec_ax = fig.add_axes(box(0.75 + w_pp + 0.45, y_pp,
+                                           width - w_pp - 1.6, h_pp))
+            else:
+                ax1 = fig.add_axes(box(0.9, y_pp, width - 1.3, h_pp))
+                if summaries[0] == 'pulse_profile':
+                    pp_ax = ax1
+                else:
+                    spec_ax = ax1
             line_colors = ['#ffb000', '#fe6100', '#dc267f', '#785ef0',
                            '#648fff', '#a0d468']
-            if time_is_space:
-                curve_idx = []
-            else:
-                curve_idx = [c_idxs[idx] for idx in panel_indices
-                             if band_labels is None]
-                if not curve_idx:
-                    curve_idx = list(c_idxs[:3])
+            # energies of the pulse profiles (and markers on the spectrum):
+            # those of the intensity panels or the given panel_indices,
+            # otherwise three spread over the cached energies
+            curve_idx = []
+            if not time_is_space and band_labels is None and (
+                    'intensity' in kinds or panel_indices_given):
+                curve_idx = [c_idxs[idx] for idx in panel_indices]
+            if not time_is_space and not curve_idx:
+                n_c = len(c_idxs)
+                curve_idx = [c_idxs[k] for k in
+                             sorted(set([0, n_c // 2, n_c - 1]))]
 
         # ---- frames
         for i in range(num_frames):
@@ -1953,7 +1995,7 @@ class PhotospherePlotter( Photosphere ):
                     ortho.draw(ax, T_norm, cmap, phase=p, pattern=pattern,
                                style=style, show_grid=show_grid,
                                grid_step=grid_step,
-                               title='no light bending')
+                               title='Geometric')
 
             if time_is_space:
                 label = ('bolometric' if bolometric else
@@ -1970,7 +2012,7 @@ class PhotospherePlotter( Photosphere ):
             fig.text(0.5, 1.0 - 0.28 / height, label, color=st['text'],
                      ha='center', va='center', fontsize=rcParams['font.size'] * 1.2)
 
-            if with_pulse_profile_and_spectrum:
+            if summaries:
                 _draw_summaries(pp_ax, spec_ax, flux, energies, phases,
                                 curve_idx, i, time_is_space, line_colors, st,
                                 energy_annotation_format)
@@ -1984,7 +2026,7 @@ class PhotospherePlotter( Photosphere ):
     @staticmethod
     @make_verbose('Animating intensity sky maps', 'Intensity sky maps animated')
     def _animate(_file_root, _num_frames, _figsize, _dpi,
-                 cycles = 1, fps = None, **kwargs):
+                 cycles = 1, fps = None, seconds_per_cycle = 4.0, **kwargs):
         """ Helper method to animate the intensity sky maps.
 
         :param str _file_root:
@@ -2006,9 +2048,13 @@ class PhotospherePlotter( Photosphere ):
             type of repitition.
 
         :param int fps:
-            Frames per second. If ``None``, then one cycle (assuming images
-            have been precomputed for a complete cycle), consisting of
-            so many frames, will exhibit a period of one second.
+            Frames per second. If ``None`` (default), it is set so that one
+            rotation (assuming images have been computed for a complete cycle)
+            takes ``seconds_per_cycle`` seconds.
+
+        :param float seconds_per_cycle:
+            Duration of one rotation in the movie when ``fps`` is ``None``
+            (default 4 seconds).
 
         :param bool repeat:
             Inform *ffmpeg* to enter a loop when video play back commences.
@@ -2076,8 +2122,9 @@ class PhotospherePlotter( Photosphere ):
 
         ani = animation.FuncAnimation(fig, _update, frames=num_frames, blit=True)
 
-        if fps is None:
-            fps = num_frames # all frames span one second
+        if fps is None: # one rotation (_num_frames - 1 steps) per seconds_per_cycle
+            fps = max(1, int(round(max(_num_frames - 1, 1)
+                                   / float(seconds_per_cycle))))
 
         # secret keyword argument; not clear whether should be exposed to user
         bitrate = kwargs.get('bitrate', -1) # default is let _mpl choose
@@ -2147,8 +2194,9 @@ class PhotospherePlotter( Photosphere ):
         :param colormap: Any matplotlib colour map (default: inferno-based).
         :param bool log_intensity: Logarithmic intensity scale spanning
             ``intensity_decades`` decades (default), or linear.
-        :param bool show_projection_2D: Add the same star without light
-            bending, for comparison (temperature colouring).
+        :param bool show_projection_2D: Add a "Geometric" panel: the same
+            star without light bending, for comparison (temperature
+            colouring).
         :param temperature_range: (min, max) of log10 T for the colour scale.
 
         :returns: The figure.
@@ -2247,7 +2295,7 @@ class PhotospherePlotter( Photosphere ):
                                      resolution=resolution).draw(
                     ax, T_norm, cmap, phase=phase, pattern=pattern, style=style,
                     show_grid=show_grid, grid_step=grid_step,
-                    title='no light bending')
+                    title='Geometric')
 
         for j, ckind in enumerate(cbars):
             cax = fig.add_axes(box(x_cb + j * cbar_in, 0.2 + 0.15 * panel_in,
@@ -2400,6 +2448,12 @@ def _draw_summaries(pp_ax, spec_ax, flux, energies, phases, curve_idx, i,
     ``time_is_space``: the pulse profile at the frame's energy and the
     phase-averaged spectrum with a marker at that energy.
     """
+    from matplotlib.figure import Figure as _Figure
+    # an off-screen stand-in for a panel that is not shown
+    if pp_ax is None:
+        pp_ax = _Figure().add_subplot(111)
+    if spec_ax is None:
+        spec_ax = _Figure().add_subplot(111)
     pp_ax.clear()
     spec_ax.clear()
     cyc = phases / _2pi

@@ -42,9 +42,12 @@ def plotter():
     dict(transparent=True, grid_step=30.0, show_grid=True),
     dict(colour_by=["temperature", "intensity"], panel_indices=[0, 5],
          with_pulse_profile_and_spectrum=True),
+    dict(show_spectrum=True),                                  # T + spectrum
+    dict(show_pulse_profile=True, show_projection_2D=True),
     dict(style="classic", panel_indices=[0, 1, 2]),
 ], ids=["temperature", "both", "linear", "bands", "phase-average", "light-2D",
-        "transparent", "pulse-profile", "classic"])
+        "transparent", "pulse-profile", "temperature-spectrum",
+        "pulse-profile-geometric", "classic"])
 def test_sky_map_modes(plotter, tmp_path, options):
     kw = dict(options, root_dir=str(tmp_path), file_root="skymap")
     plotter.image(reimage=False, energies=ENERGIES, phases=PHASES,
