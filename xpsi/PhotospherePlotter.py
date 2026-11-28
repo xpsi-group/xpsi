@@ -478,6 +478,13 @@ class PhotospherePlotter( Photosphere ):
             argument not appearing in the method signature, it is a valid
             switch.
         """
+        # the only extra keyword is the cache-limit override; any other
+        # (e.g. a misspelt option) would otherwise be ignored silently
+        unknown = sorted(set(kwargs) - {'_OVERRIDE_MEM_LIM'})
+        if unknown:
+            raise TypeError('image() got unexpected keyword argument(s): %s.'
+                            % ', '.join(unknown))
+
         if atm_ext=="BB":
             atmosphere_extension = 1
         elif atm_ext=="Num4D":

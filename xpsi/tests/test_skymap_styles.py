@@ -112,3 +112,10 @@ def test_phase_average_min_phases():
     from xpsi.PhotospherePlotter import _phase_average_min_phases
     assert _phase_average_min_phases(200**2) == 253
     assert _phase_average_min_phases(100**2) == 127
+
+
+def test_image_rejects_unknown_keywords(plotter):
+    """ A misspelt option (here the old name plot_sky_maps) is an error,
+    not silently ignored. """
+    with pytest.raises(TypeError, match="plot_sky_maps"):
+        plotter.image(reimage=False, plot_sky_maps=True)
