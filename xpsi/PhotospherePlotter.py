@@ -733,6 +733,15 @@ class PhotospherePlotter( Photosphere ):
                                  'dimensions are used to render time.')
             if phase_average and animate_sky_maps:
                 raise ValueError('Phase averaged sky maps cannot be animated.')
+            if phase_average:
+                num_phases = len(cache_phase_indices)
+                needed = _phase_average_min_phases(len(self.images[1]))
+                if num_phases < needed:
+                    yield ('Warning: a phase-averaged sky map from %i phases '
+                           'may show the overlapping edges of the separate '
+                           'hot-region images ("petals"); image at least %i '
+                           'phases for this number of rays.'
+                           % (num_phases, needed))
 
             bolometric = sky_map_kwargs.get('bolometric', False)
             if bolometric and not time_is_space:
@@ -996,7 +1005,13 @@ class PhotospherePlotter( Photosphere ):
         :param bool phase_average:
             Average each sky map over one revolution (cycle) in phase?
             Note that the resulting image is incompatible with the currently
-            supported animation mode. The following image is an example:
+            supported animation mode. The average needs many phases: with
+            too few, the separate images of each hot region show as
+            overlapping "petals". Use at least about
+            ``1 + pi * sqrt_num_rays / 2.5`` phases (about 250 for
+            ``sqrt_num_rays = 200``); a warning is given for fewer. Small
+            hot regions also need enough rays across them. The following
+            image is an example:
 
         .. image:: _static/_skymap_phaseaveraged.png
 
@@ -2714,6 +2729,19 @@ def _integrate_energy_bands(images, energies, energy_bounds, threads=1):
             out[i, k, :] = energy_integrator(threads, intensities, log_E,
                                              _np.log10(_np.array(bounds)))[0, :]
     return out
+
+
+def _phase_average_min_phases(num_rays):
+    """ Number of phases from which a phase-averaged sky map is smooth.
+
+    Averaging over discrete phases superposes discrete images of each hot
+    region, whose edges are shifted by up to the phase step times the stellar
+    radius. The edges blend when that shift is at most about 2.5 times the
+    spacing of the rays (about ``sqrt(num_rays)`` across the image), i.e. for
+    at least ``1 + pi * sqrt(num_rays) / 2.5`` phases from 0 to 1 cycle: about
+    250 for 200 x 200 rays. The edge shift does not depend on the size of the
+    hot region (but a small hot region also needs enough rays across it). """
+    return int(_np.ceil(1.0 + _np.pi * _np.sqrt(num_rays) / 2.5))
 
 
 def _average_over_phase(images, phases):

@@ -104,3 +104,11 @@ def test_background_left_out_of_tight_bbox():
     bbox = fig.get_tightbbox(fig.canvas.get_renderer())
     assert bbox.width < 4.0 and bbox.height < 3.0
     plt.close(fig)
+
+
+def test_phase_average_min_phases():
+    """ The phase-averaged sky map warns below about 1 + pi sqrt(N_rays) / 2.5
+    phases (about 250 for 200 x 200 rays). """
+    from xpsi.PhotospherePlotter import _phase_average_min_phases
+    assert _phase_average_min_phases(200**2) == 253
+    assert _phase_average_min_phases(100**2) == 127
