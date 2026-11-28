@@ -188,6 +188,38 @@ def _rgba_layer(z, emit, norm, cmap):
     return rgba
 
 
+def _crosses(values, level):
+    """ True for rows (triangles) whose vertex values straddle ``level``. """
+    return (values.min(axis=1) < level) & (values.max(axis=1) >= level)
+
+
+def _clip_to_colatitudes(lines, theta_at, lo, hi):
+    """ Cut polylines (arrays of image-plane vertices) to the parts with
+    colatitude between ``lo`` and ``hi``. Colatitude is linear along each
+    segment (both lie within one triangle of the linear interpolant
+    ``theta_at``), so each line ends exactly on the parallel it meets. """
+    out = []
+    for line in lines:
+        th = np.ma.filled(theta_at(line[:, 0], line[:, 1]), np.nan)
+        inside = (th >= lo) & (th <= hi)
+        current = []
+        for k in range(len(line)):
+            if k > 0 and inside[k] != inside[k - 1] \
+                    and np.isfinite(th[k]) and np.isfinite(th[k - 1]):
+                level = lo if min(th[k], th[k - 1]) < lo else hi
+                f = (level - th[k - 1]) / (th[k] - th[k - 1])
+                point = line[k - 1] + f * (line[k] - line[k - 1])
+                current.append(point)
+                if not inside[k]:
+                    out.append(np.array(current))
+                    current = []
+            if inside[k]:
+                current.append(line[k])
+        if len(current) > 1:
+            out.append(np.array(current))
+    return [seg for seg in out if len(seg) > 1]
+
+
 def _disc_layer(inside, st):
     disc = np.zeros(inside.shape + (4,))
     disc[..., :3] = to_rgb(st["disk"])
@@ -396,24 +428,36 @@ class SkyMapRenderer(object):
         meridians, prime = [], []
         if show_longitudes:
             az = self.surface_azimuth(phase)
-            # near the poles the azimuth changes quickly between neighbouring
-            # rays; where it changes by more than half a grid step across a
-            # triangle the one-contour trick below would alias, so the
-            # meridians stop there (just short of the poles)
+            # where the azimuth changes by more than half a grid step across
+            # a triangle (near the poles, and at the limb) the one-contour
+            # trick below would alias, so the meridians leave those
+            # triangles out
             a = az[triangles]
             span = np.max(np.abs(np.angle(np.exp(1j * (a - np.roll(a, 1, axis=1))))),
                           axis=1)
             near_pole = span > 0.5 * step
+            # the meridians end at the innermost parallels (colatitudes step
+            # and pi - step): triangles wholly inside a polar cap are left
+            # out, and the lines are cut where they cross into a cap
+            th_tri = th[triangles]
+            in_cap = (np.all(th_tri < step, axis=1)
+                      | np.all(th_tri > np.pi - step, axis=1))
+            near_pole &= ~_crosses(th_tri, step) & ~_crosses(th_tri, np.pi - step)
+            theta_at = mtri.LinearTriInterpolator(
+                mtri.Triangulation(self.X, self.Y, triangles=triangles,
+                                   mask=self.tri_miss), th)
             # all meridians at once: zeros of the wrapped N * azimuth
             N = max(1, int(round(2.0 * np.pi / step)))
             w = np.where(self.hit, np.angle(np.exp(1j * N * az)), 0.0)
-            tri.set_mask(self.tri_miss | near_pole
+            tri.set_mask(self.tri_miss | near_pole | in_cap
                          | (np.ptp(w[triangles], axis=1) > np.pi))
-            meridians = _contour_lines(tri, w, [0.0])
+            meridians = _clip_to_colatitudes(_contour_lines(tri, w, [0.0]),
+                                             theta_at, step, np.pi - step)
             w = np.where(self.hit, np.angle(np.exp(1j * az)), 0.0)
-            tri.set_mask(self.tri_miss | near_pole
+            tri.set_mask(self.tri_miss | near_pole | in_cap
                          | (np.ptp(w[triangles], axis=1) > np.pi))
-            prime = _contour_lines(tri, w, [0.0])
+            prime = _clip_to_colatitudes(_contour_lines(tri, w, [0.0]),
+                                         theta_at, step, np.pi - step)
         paths = (parallels, equator, meridians, prime)
         self._grid_cache[key] = paths
         return paths
@@ -493,7 +537,9 @@ class OrthographicRenderer(object):
                        linewidths=1.6, alpha=0.95, zorder=2)
             for lon in np.arange(0.0, 2.0 * np.pi - 1.0e-6, step):
                 w = np.angle(np.exp(1j * (az - lon)))
-                w = np.ma.masked_where(~self.inside | (np.abs(w) > 0.5 * np.pi), w)
+                # meridians end at the innermost parallels, as on the sky map
+                w = np.ma.masked_where(~self.inside | (np.abs(w) > 0.5 * np.pi)
+                                       | (th < step) | (th > np.pi - step), w)
                 ax.contour(self.gx, self.gy, w, levels=[0.0], colors=[st["grid"]],
                            linewidths=1.3 if lon == 0.0 else 0.7,
                            alpha=0.95 if lon == 0.0 else 0.75, zorder=2)
