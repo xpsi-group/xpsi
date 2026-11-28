@@ -955,30 +955,34 @@ class PhotospherePlotter( Photosphere ):
             Number of OpenMP threads to spawn.
 
         :param bool with_pulse_profile_and_spectrum:
-            A setting that fundamentally changes some behaviours. If
-            deactivated (the default), only photon (specific) intensity skymaps
-            are plotted. The following frame is an example:
+            Add the pulse profile and the spectrum to each frame? (In the
+            ``'dark'`` and ``'light'`` styles they can also be added on their
+            own, with ``show_pulse_profile`` and ``show_spectrum``.) If
+            deactivated (the default), each frame has only the sky-map
+            panels. The following frame (default style; the surface
+            temperature and the intensity at two energies) is an example:
 
         .. image:: _static/_skymap_plot.png
 
         :param bool with_pulse_profile_and_spectrum:
-            If deactivated, the following keyword arguments do not have a use:
-            :obj:`cycles` and :obj:`colormap`. If *activated*, photon specific
-            intensity skymaps at three energies are plotted in each frame,
-            together with their associated photon specific flux pulse-profiles,
-            and also the photon specific flux spectrum at a finer array of
-            energies. Use :obj:`panel_indices` to select the energies. The
-            pulse-profiles are each normalised to their respective maxima,
-            and the spectrum shows the relative orders of magnitude of the
-            specific flux signals. The following frame is an example:
+            If *activated*, each frame also shows the photon specific flux
+            pulse profiles, each normalised to its maximum, with the current
+            phase marked, at the energies of the intensity panels (selected
+            with :obj:`panel_indices`; otherwise three energies spread over
+            the imaged energies), and the photon specific flux spectrum at
+            the current phase and averaged over phase. The following frame is
+            an example:
 
         .. image:: _static/_skymap_with_pulse_profile_and_spectrum_plot.png
 
         :param bool with_pulse_profile_and_spectrum:
-            If activated, a subset of other keyword arguments are ignored:
-            :obj:`energy_bounds`, :obj:`phase_average`, :obj:`panel_layout`,
-            and :obj:`invert`. The panel layout is rigid (not customisable) in
-            order to focus on the plot quality. If more energies were added, the
+            In ``style='classic'``, the frames show intensity sky maps at
+            exactly three energies (:obj:`panel_indices`) with their pulse
+            profiles and the spectrum, and a subset of other keyword
+            arguments are ignored: :obj:`energy_bounds`,
+            :obj:`phase_average`, :obj:`panel_layout`, and :obj:`invert`.
+            The classic panel layout is rigid (not customisable) in order to
+            focus on the plot quality. If more energies were added, the
             information density in the plot-space might become too high without
             adding much more new information.
 
