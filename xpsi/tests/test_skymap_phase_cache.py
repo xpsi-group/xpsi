@@ -1,8 +1,8 @@
-"""Regression test: caching sky-map intensities at a subset of the imaged
-phases (allowed for ``time_is_space`` sky maps). The integrator used to write
-each cached phase at its index among *all* phases, past the end of the cache
-(memory corruption / segmentation fault), the ``images`` setter rejected a
-partial cache, and passing ``cache_phase_indices`` raised a ``NameError``."""
+"""Caching sky-map intensities at a subset of the imaged phases (allowed for
+``time_is_space`` sky maps). The integrator must store each cached phase in its
+own row of the cache, not at its index among all phases (which would write past
+the end of the cache), the ``images`` setter must accept a partial cache, and
+``image()`` must accept ``cache_phase_indices``."""
 
 import numpy as np
 import pytest

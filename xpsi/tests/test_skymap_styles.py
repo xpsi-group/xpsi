@@ -1,7 +1,7 @@
-"""Smoke tests of the sky-map styles in PhotospherePlotter (new dark/light
-style, options, plot_sky_map, the cos_inclination override) on a small PDT-U
-test star. They check that each mode runs and writes its frames; the images
-themselves were checked by eye when the style was written."""
+"""Smoke tests of the sky-map styles in PhotospherePlotter (dark/light
+styles, options, plot_sky_map, the cos_inclination override) on a small PDT-U
+test star. They check that each mode runs and writes its frames, not what
+the images look like."""
 
 import os
 

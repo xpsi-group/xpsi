@@ -1136,13 +1136,13 @@ class PhotospherePlotter( Photosphere ):
         ``phase_annotation_format`` apply to ``style='classic'`` only.
 
         :param str style:
-            ``'dark'`` (default) or ``'light'``: the new style, with a lensed
-            latitude/longitude grid that rotates with the star (light-travel
-            delays included). ``'classic'``: the previous greyscale contour
-            maps.
+            ``'dark'`` (default) or ``'light'``: filled maps on a dark or
+            light background, with a lensed latitude/longitude grid that
+            rotates with the star (light-travel delays included).
+            ``'classic'``: greyscale contour maps of the intensity.
 
         :param bool transparent:
-            Transparent figure background (new style only).
+            Transparent figure background (``'dark'`` and ``'light'`` only).
 
         :param colour_by:
             ``'temperature'`` (default): the surface temperature, which needs
@@ -2191,8 +2191,8 @@ class PhotospherePlotter( Photosphere ):
             intensity, normalised to its maximum over the cached phases), or a
             list of both.
         :param str style: ``'dark'`` (default), ``'light'``, or ``'classic'``
-            for the previous look (intensity at the first cached phase and
-            energy, orange colour map).
+            for contours of the intensity at the first cached phase and
+            energy, with an orange colour map.
         :param bool transparent: Transparent figure background.
         :param colormap: Any matplotlib colour map (default: inferno-based).
         :param bool log_intensity: Logarithmic intensity scale spanning
@@ -2317,8 +2317,8 @@ class PhotospherePlotter( Photosphere ):
         return fig
 
     def _plot_sky_map_classic(self):
-        """ The previous single sky map (intensity at the first cached phase
-        and energy; orange colour map). """
+        """ Single sky map in the classic style: contours of the intensity
+        at the first cached phase and energy, with an orange colour map. """
 
         phi, phi_lvls, intensity, intensity_lvls = self._prepare_sky_map_data()
 
