@@ -2398,8 +2398,10 @@ def image_best_fit(likelihood, samples_path=None, point='maxL',
         ``point='maxL'`` or ``'MAP'``.
 
     :param point:
-        ``'maxL'`` (default): the maximum-likelihood sample; ``'MAP'``: the
-        maximum-posterior sample (both from the MultiNest summary file); or a
+        ``'maxL'`` (default): the maximum-likelihood sample, from the
+        MultiNest summary file (``<samples_path>summary.txt``) or, if there
+        is none, from the samples file (``<samples_path>.txt``);
+        ``'MAP'``: the maximum-posterior sample, from the summary file; or a
         parameter vector (in the order of ``likelihood.names``) or a
         dictionary of parameter values (by name; missing free parameters keep
         their current values).
@@ -2486,11 +2488,10 @@ def image_best_fit(likelihood, samples_path=None, point='maxL',
         if samples_path is None:
             raise ValueError("samples_path is needed for point='maxL' or "
                              "'MAP'.")
-        best_fit, map_point = _read_multinest_summary(samples_path)
         if point.lower() in ('maxl', 'max_l', 'ml', 'best_fit', 'bestfit'):
-            vector = best_fit
+            vector = _read_best_fit(samples_path, 'maxL', len(names))
         elif point.lower() in ('map', 'max_posterior'):
-            vector = map_point
+            vector = _read_best_fit(samples_path, 'MAP', len(names))
         else:
             raise ValueError("point must be 'maxL', 'MAP', a parameter "
                              "vector or a dictionary.")
@@ -2640,6 +2641,32 @@ def image_best_fit(likelihood, samples_path=None, point='maxL',
             print('Wrote %s: %s' % (k, v))
     return dict(plotter=plotter, vector=vector, log_likelihood=log_likelihood,
                 files=files)
+
+
+def _read_best_fit(samples_path, point, num_params):
+    """ The maximum-likelihood (``point='maxL'``) or maximum-posterior
+    (``'MAP'``) parameter vector of a MultiNest run: from the summary file if
+    there is one; otherwise, for the maximum likelihood, the sample with the
+    largest likelihood in the samples file ``<samples_path>.txt`` (columns:
+    weight, -2 ln(likelihood), then the parameters). """
+    import os
+    if os.path.isfile(samples_path + 'summary.txt'):
+        best_fit, map_point = _read_multinest_summary(samples_path)
+        return best_fit if point == 'maxL' else map_point
+    if point == 'MAP':
+        raise IOError("point='MAP' needs the run's summary file (%s), which "
+                      "does not exist; use point='maxL' (read from the "
+                      "samples file) or pass a parameter vector."
+                      % (samples_path + 'summary.txt'))
+    if not os.path.isfile(samples_path + '.txt'):
+        raise IOError('Neither %s nor %s exists.'
+                      % (samples_path + 'summary.txt', samples_path + '.txt'))
+    samples = _np.atleast_2d(_np.loadtxt(samples_path + '.txt'))
+    if samples.shape[1] < 2 + num_params:
+        raise ValueError('The samples file has %i parameter columns but the '
+                         'model has %i free parameters.'
+                         % (samples.shape[1] - 2, num_params))
+    return samples[_np.argmin(samples[:, 1]), 2:2 + num_params]
 
 
 def _read_multinest_summary(samples_path):

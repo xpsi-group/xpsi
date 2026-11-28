@@ -10,13 +10,16 @@ import pytest
 matplotlib = pytest.importorskip("matplotlib")
 matplotlib.use("Agg")
 
-from xpsi.PhotospherePlotter import image_best_fit, _read_multinest_summary
+from xpsi.PhotospherePlotter import (image_best_fit, _read_multinest_summary,
+                                     _read_best_fit)
 
 pytestmark = pytest.mark.filterwarnings("ignore")
 
 EXAMPLE = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..",
                                        "examples", "examples_fast"))
 RUN = os.path.join(EXAMPLE, "Outputs", "ST_live_1000_eff_0.3_seed0_v2")
+# the full run: samples file but no summary file
+FULL_RUN = os.path.join(EXAMPLE, "Outputs", "ST_live_1000_eff_0.3_seed0")
 
 
 @pytest.fixture(scope="module")
@@ -61,3 +64,18 @@ def test_image_best_fit_from_dict(likelihood, tmp_path):
                          verbose=False)
     assert out["vector"][likelihood.names.index("cos_inclination")] == 0.5
     assert np.isclose(out["plotter"]._ray_map_inclination, np.arccos(0.5))
+
+
+def test_max_likelihood_from_samples_file(likelihood):
+    """ Without a summary file, the maximum likelihood comes from the
+    samples file. (The likelihood is not compared: the example runs were
+    made with an earlier version of the example model.) """
+    if not os.path.isfile(FULL_RUN + ".txt"):
+        pytest.skip("the full example run is not available")
+    assert not os.path.isfile(FULL_RUN + "summary.txt")
+    samples = np.loadtxt(FULL_RUN + ".txt")
+    vector = _read_best_fit(FULL_RUN, "maxL", len(likelihood.names))
+    assert len(vector) == len(likelihood.names)
+    assert np.array_equal(vector, samples[np.argmin(samples[:, 1]), 2:])
+    with pytest.raises(IOError):
+        _read_best_fit(FULL_RUN, "MAP", len(likelihood.names))
