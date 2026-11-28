@@ -31,6 +31,7 @@ import numpy as np
 import matplotlib
 import matplotlib.tri as mtri
 from matplotlib.colors import LinearSegmentedColormap, Normalize, to_rgb
+from matplotlib.transforms import Bbox
 from matplotlib.collections import LineCollection
 from matplotlib.figure import Figure
 
@@ -114,6 +115,11 @@ def figure_background(fig, style="dark", transparent=False):
         if st["bg_top"] != st["bg_bottom"]:
             bax = fig.add_axes([0, 0, 1, 1], zorder=-100)
             bax.axis("off")
+            # leave the background out of tight bounding boxes (e.g. inline
+            # notebook figures), so they crop to the content and show no
+            # border of the plain face colour
+            bax.set_in_layout(False)
+            bax.get_tightbbox = lambda *args, **kwargs: Bbox.null()
             gradient = np.linspace(0, 1, 256)[:, None] * np.ones((1, 2))
             cmap = LinearSegmentedColormap.from_list(
                 "xpsi_background", [st["bg_bottom"], st["bg_top"]])

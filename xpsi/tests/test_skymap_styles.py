@@ -91,3 +91,16 @@ def test_surface_log_temperature_and_norm():
     assert T[0] == 6.3 and T[1] == 6.0 and np.isnan(T[2])
     norm = temperature_norm(gv)
     assert norm.vmin < 6.0 and norm.vmax > 6.3
+
+
+def test_background_left_out_of_tight_bbox():
+    """ Inline notebook figures crop to the content (no plain border). """
+    import matplotlib.pyplot as plt
+    from xpsi.utilities.SkyMapRenderer import figure_background
+    fig = plt.figure(figsize=(4, 3))
+    ax = fig.add_axes([0.2, 0.2, 0.6, 0.6])
+    ax.axis('off')
+    figure_background(fig, 'dark')
+    bbox = fig.get_tightbbox(fig.canvas.get_renderer())
+    assert bbox.width < 4.0 and bbox.height < 3.0
+    plt.close(fig)

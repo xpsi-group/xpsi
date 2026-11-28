@@ -32,7 +32,6 @@ class PhotospherePlotter( Photosphere ):
     """
     def __init__ (self, Photosphere) :
         self.photosphere = Photosphere
-        print(self.photosphere._params)
 
     @property
     def global_variables(self):
@@ -1958,15 +1957,16 @@ class PhotospherePlotter( Photosphere ):
                            '#648fff', '#a0d468']
             # energies of the pulse profiles (and markers on the spectrum):
             # those of the intensity panels or the given panel_indices,
-            # otherwise three spread over the cached energies
+            # otherwise three spread over all imaged energies (the flux is
+            # computed at every energy, even if intensities are cached at
+            # only some)
             curve_idx = []
             if not time_is_space and band_labels is None and (
                     'intensity' in kinds or panel_indices_given):
                 curve_idx = [c_idxs[idx] for idx in panel_indices]
             if not time_is_space and not curve_idx:
-                n_c = len(c_idxs)
-                curve_idx = [c_idxs[k] for k in
-                             sorted(set([0, n_c // 2, n_c - 1]))]
+                n_E = flux.shape[0]
+                curve_idx = sorted(set([0, n_E // 2, n_E - 1]))
 
         # ---- frames
         for i in range(num_frames):
@@ -2376,9 +2376,10 @@ def image_best_fit(likelihood, samples_path=None, point='maxL',
                    energies=None, phases=None, num_phases=65,
                    sqrt_num_rays=400, threads=1, atm_ext=None,
                    root_dir='./', file_root='best_fit',
-                   sky_map=True, movie=True, sky_map_kwargs=None,
-                   animate_kwargs=None, projection_2D_model=None,
-                   projection_2D_kwargs=None, image_kwargs=None,
+                   sky_map=True, sky_map_phase=0.0, movie=True,
+                   sky_map_kwargs=None, animate_kwargs=None,
+                   projection_2D_model=None, projection_2D_kwargs=None,
+                   image_kwargs=None,
                    verbose=True):
     r""" Images and movies of a model at its best-fit (or any) parameter vector.
 
@@ -2440,8 +2441,12 @@ def image_best_fit(likelihood, samples_path=None, point='maxL',
         Root of the output file names.
 
     :param bool sky_map:
-        Write a single sky map (:meth:`PhotospherePlotter.plot_sky_map`, at the
-        first phase) to ``<root_dir>/<file_root>_sky_map.png``.
+        Write a single sky map (:meth:`PhotospherePlotter.plot_sky_map`) to
+        ``<root_dir>/<file_root>_sky_map.png``.
+
+    :param float sky_map_phase:
+        Rotational phase [cycles] of the single sky map (the nearest imaged
+        phase is used).
 
     :param bool movie:
         Write the sky-map frames and movie
@@ -2579,7 +2584,12 @@ def image_best_fit(likelihood, samples_path=None, point='maxL',
                             'log_intensity', 'intensity_decades',
                             'show_grid', 'grid_step', 'show_projection_2D',
                             'temperature_range')}
-        fig = plotter.plot_sky_map(**options)
+        cyc = _np.asarray(phases, dtype=_np.double) / _2pi
+        target = float(sky_map_phase) % 1.0
+        distance = _np.abs(cyc - target)
+        distance = _np.minimum(distance, 1.0 - distance)
+        phase_index = int(_np.argmin(distance))
+        fig = plotter.plot_sky_map(phase_index=phase_index, **options)
         files['sky_map'] = os.path.join(root_dir, file_root + '_sky_map.png')
         fig.savefig(files['sky_map'], dpi=150, facecolor=fig.get_facecolor(),
                     transparent=options.get('transparent', False))
