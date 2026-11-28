@@ -51,8 +51,8 @@ class PhotospherePlotter( Photosphere ):
         emits at that temperature.
 
         Subclass and override this property if you have compiled a different
-        ``local_variables`` module (with its own global variables), as in the
-        "spot and ring" example of the Global surface emission tutorial.
+        ``local_variables`` module (with its own global variables), such as
+        ``xpsi/surface_radiation_field/archive/local_variables/tutorial_spot_and_ring.pyx``.
 
         """
         if self.photosphere.hot is not None:
@@ -700,6 +700,8 @@ class PhotospherePlotter( Photosphere ):
                 and len(self._imaged_global_variables) == 16)
             self._imaged_phases = (_np.asarray(phases)[cache_phase_indices]
                                    if cache_intensities else None)
+            self._imaged_energies = (_np.asarray(energies)[cache_energy_indices]
+                                     if cache_intensities else None)
 
             if cache_intensities:
                 yield 'Intensity caching complete.'
@@ -2195,7 +2197,8 @@ class PhotospherePlotter( Photosphere ):
                      colour_by='temperature', style='dark', transparent=False,
                      colormap=None, log_intensity=True, intensity_decades=2.0,
                      show_grid=True, grid_step=15.0, show_projection_2D=False,
-                     temperature_range=None, figsize=None, resolution=800):
+                     temperature_range=None, figsize=None, resolution=800,
+                     energy_annotation_format='[%.1f keV]'):
         """ Plot a single sky map from the cached images.
 
         :param int phase_index: Index into the cached phases.
@@ -2216,6 +2219,8 @@ class PhotospherePlotter( Photosphere ):
             star without light bending, for comparison (temperature
             colouring).
         :param temperature_range: (min, max) of log10 T for the colour scale.
+        :param str energy_annotation_format: Format of the energy [keV] in
+            the title of the intensity panel, as for the movie frames.
 
         :returns: The figure.
         """
@@ -2305,9 +2310,13 @@ class PhotospherePlotter( Photosphere ):
             elif kind == 'intensity':
                 scale = _np.max(cube[:, energy_index, :])
                 vals = cube[phase_index, energy_index, :] / scale
+                cached_energies = getattr(self, '_imaged_energies', None)
+                title = ('Intensity ' + energy_annotation_format
+                         % cached_energies[energy_index]
+                         if cached_energies is not None else 'Intensity')
                 renderer.draw(ax, I_norm, cmap, values=vals, phase=phase,
                               pattern=pattern, style=style, show_grid=show_grid,
-                              grid_step=grid_step, title='Intensity')
+                              grid_step=grid_step, title=title)
             else:
                 ref = self.photosphere._spacetime
                 radius = (_np.sqrt(1.0 - ref.r_s / ref.R)
