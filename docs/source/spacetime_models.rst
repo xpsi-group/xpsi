@@ -320,7 +320,7 @@ Where this is implemented
      - ``xpsi/cellmesh/global_mesh.pyx`` and the other mesh constructors
    * - Bending angle and time delay, including initially ingoing photons
      - `M07`_ Eqs. 19–20, 38, 40–45; `Salmi et al. (2018) <S18_>`__ Eqs. 9–11 for the
-       reference radius
+       reference radius and Appendix A for the integrands
      - ``xpsi/cellmesh/rays.pyx``; lag calibration in
        ``HotRegion.__calibrate_lag`` and ``Everywhere._calibrate_lag``
    * - :math:`\cos\psi`, :math:`v`, :math:`\cos\xi`, :math:`\delta`,
