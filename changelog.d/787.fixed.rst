@@ -1,0 +1,1 @@
+Fixed reading ``.txt`` and ``.csv`` temperature maps in ``ShellInterpolator`` with pandas 3, which removed the ``delim_whitespace`` option of ``read_csv``.

@@ -277,7 +277,7 @@ class Temp_Interpolator_shells(ParameterSubspace):
 				temp = _np.log10(data['temp'])
 
 		elif self.filename.endswith(('.csv', '.txt')):
-			df = pd.read_csv(self.filename, delim_whitespace=self.filename.endswith('.txt'))
+			df = pd.read_csv(self.filename, sep=r'\s+' if self.filename.endswith('.txt') else ',')
 			required = ['theta', 'phi', 'temp']
 			if not all(col in df.columns for col in required):
 				raise ValueError(f"Missing required columns: {required}")
