@@ -2,6 +2,7 @@
 example (``examples/examples_fast``: model script and MultiNest outputs)."""
 
 import os
+import shutil
 import sys
 
 import numpy as np
@@ -17,9 +18,7 @@ pytestmark = pytest.mark.filterwarnings("ignore")
 
 EXAMPLE = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..",
                                        "examples", "examples_fast"))
-RUN = os.path.join(EXAMPLE, "Outputs", "ST_live_1000_eff_0.3_seed0_v2")
-# the full run: samples file but no summary file
-FULL_RUN = os.path.join(EXAMPLE, "Outputs", "ST_live_1000_eff_0.3_seed0")
+RUN = os.path.join(EXAMPLE, "Outputs", "ST_live_1000_eff_0.3_seed0")
 
 
 @pytest.fixture(scope="module")
@@ -66,16 +65,17 @@ def test_image_best_fit_from_dict(likelihood, tmp_path):
     assert np.isclose(out["plotter"]._ray_map_inclination, np.arccos(0.5))
 
 
-def test_max_likelihood_from_samples_file(likelihood):
+def test_max_likelihood_from_samples_file(likelihood, tmp_path):
     """ Without a summary file, the maximum likelihood comes from the
-    samples file. (The likelihood is not compared: the example runs were
-    made with an earlier version of the example model.) """
-    if not os.path.isfile(FULL_RUN + ".txt"):
-        pytest.skip("the full example run is not available")
-    assert not os.path.isfile(FULL_RUN + "summary.txt")
-    samples = np.loadtxt(FULL_RUN + ".txt")
-    vector = _read_best_fit(FULL_RUN, "maxL", len(likelihood.names))
-    assert len(vector) == len(likelihood.names)
+    samples file: the same vector as the summary's, with the likelihood
+    stored for it. """
+    samples_only = str(tmp_path / "samples_only")
+    shutil.copy(RUN + ".txt", samples_only + ".txt")
+    samples = np.loadtxt(RUN + ".txt")
+    vector = _read_best_fit(samples_only, "maxL", len(likelihood.names))
     assert np.array_equal(vector, samples[np.argmin(samples[:, 1]), 2:])
+    assert np.allclose(vector, _read_multinest_summary(RUN)[0], rtol=1e-6)
+    logL = likelihood([float(v) for v in vector], reinitialise=True)
+    assert np.isclose(logL, -0.5 * samples[:, 1].min(), rtol=1e-6)
     with pytest.raises(IOError):
-        _read_best_fit(FULL_RUN, "MAP", len(likelihood.names))
+        _read_best_fit(samples_only, "MAP", len(likelihood.names))
