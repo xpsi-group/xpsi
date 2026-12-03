@@ -28,9 +28,11 @@ The approximation
 
 The OS+D approximation was introduced by `Morsink et al. (2007) <M07_>`__, hereafter
 `M07`_. It extends the older Schwarzschild plus Doppler (S+D) approximation
-(`Miller & Lamb 1998 <ML98_>`__; `Poutanen & Gierliński 2003 <PG03_>`__), in which light bending is
-computed as if the star were not rotating, and rotation enters only through
-special-relativistic Doppler and aberration effects.
+(`Miller & Lamb 1998 <ML98_>`__; `Poutanen & Gierliński 2003 <PG03_>`__). In both, light
+bending is computed in the Schwarzschild metric, as if the star were not
+rotating. In S+D, rotation enters only through special-relativistic Doppler
+and aberration effects; OS+D also takes into account the oblate shape of the
+rotating star.
 
 Rapid rotation also makes the star oblate. `Cadeau et al. (2007) <C07_>`__ showed, by
 ray tracing in the exact numerical metric of rapidly rotating stars, that the
@@ -48,6 +50,13 @@ The main effects of oblateness are geometric. The surface normal is tilted
 away from the radial direction, which changes both the projected area of a
 surface element and which parts of the surface are visible to the observer
 (`M07`_, Section 4).
+
+Many of the expressions below, for example for the light bending, time
+delays, Doppler factor and aberration, are the same as in the S+D
+approximation (e.g. `Poutanen & Gierliński 2003 <PG03_>`__), only evaluated at
+the local radius :math:`R(\theta)`. What `M07`_ added are the effects of the
+tilted surface and of the photons that are initially emitted towards the star.
+For convenience, the equation numbers below refer mainly to `M07`_.
 
 Dimensionless parameters
 ~~~~~~~~~~~~~~~~~~~~~~~~
@@ -125,12 +134,18 @@ equator, adding the radial light-travel time between :math:`R(\theta)` and
 Because the surface is oblate, some photons that reach the observer are
 emitted *towards* the star (:math:`\alpha > \pi/2`). They pass through a
 turning point before escaping. Their bending angles and delays are given by
-`M07`_, Eqs. 40–45; X-PSI evaluates these integrals numerically rather than
-using the series approximations of `M07`_, Eqs. 46 and 47. Higher-order images,
+`M07`_, Eqs. 40–45. X-PSI evaluates these integrals numerically, using the
+integrands of `Salmi et al. (2018) <S18_>`__, Appendix A, which remain finite
+at the turning point. Higher-order images,
 for photons that are bent by more than :math:`\pi`, can also be included.
 
 Doppler effects and aberration
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The notation in this section differs from that of `M07`_, who write
+:math:`\beta` for :math:`\sigma`, :math:`\delta` for the angle :math:`\beta`
+of the spherical triangle, and :math:`\eta` for the Doppler factor
+:math:`\delta`.
 
 The surface moves with speed
 
@@ -182,7 +197,8 @@ where primes denote the comoving frame,
 :math:`\cos\sigma_{\rm em} = \delta\cos\sigma` as above, and the comoving
 area :math:`{\rm d}S' = \gamma\,{\rm d}S` is larger than the static-frame
 area :math:`{\rm d}S` (`M07`_, Eq. 2) by the Lorentz factor
-:math:`\gamma = (1 - v^2)^{-1/2}`. Written in static-frame quantities this is
+:math:`\gamma = (1 - v^2)^{-1/2}` (not to be confused with the tilt angle
+:math:`\gamma` above). Written in static-frame quantities this is
 :math:`\delta^4\gamma\cos\sigma\,{\rm d}S`, one factor of :math:`\gamma` more
 than `M07`_, Eq. 39. Because :math:`\delta = 1/[\gamma(1 - v\cos\xi)]`, the
 :math:`\gamma` from the area cancels the :math:`1/\gamma` inside one Doppler
@@ -197,7 +213,8 @@ photons forward in time from the star to the observer, including `M07`_,
 `Cadeau et al. (2007) <C07_>`__ and
 `Poutanen & Gierliński (2003) <PG03_>`__. Leaving it out makes the flux from
 each surface element too small by a factor :math:`1/\gamma`. For a small spot
-this changes only the amplitude of the pulse profile. For an extended spot it
+this changes only the normalization of the pulse profile, not its shape. For
+an extended spot it
 also changes the shape. The fractional error is at most :math:`\gamma - 1` at
 the fastest-moving point of the spot: for example, about 2% for a spot on the
 equator of a star spinning at 600 Hz (`Lo et al. 2018 <Lo18_>`__). The
