@@ -292,9 +292,12 @@ def integrate(size_t numThreads,
         # Oblate Schwarzschild + Doppler (OS+D) approximation. Equation
         # numbers below refer to Morsink et al. (2007, ApJ 663, 1244;
         # hereafter M07) unless stated otherwise. See the documentation page
-        # docs/source/spacetime_models.rst for an overview.
+        # docs/source/spacetime_models.rst for an overview, and for where the
+        # symbols differ from M07 (e.g. delta in cos_delta below is the
+        # triangle angle of M07, not the Doppler factor).
         #
-        # Quantities for this parallel (colatitude theta_i, radius R(theta_i)):
+        # Quantities for this parallel (ring of constant colatitude theta_i,
+        # radius R(theta_i)):
         #   Grav_z    = sqrt(1 - r_s/R) = 1/(1+z), the gravitational redshift
         #               factor (z as defined below M07 Eq. 3).
         #   cos_gamma = cosine of the angle between the surface normal and the
@@ -373,10 +376,10 @@ def integrate(size_t numThreads,
                     # and the surface NORMAL, as seen by a static observer
                     # (M07 Eq. 17):
                     #   cos(sigma) = cos(alpha) cos(gamma)
-                    #                + sin(alpha) sin(gamma) cos(beta_M07),
-                    # where beta_M07 (cos_delta here) is the angle of the
-                    # spherical triangle in M07 Fig. 1, given by
-                    #   cos(i) = cos(theta) cos(psi) + sin(theta) sin(psi) cos(beta_M07).
+                    #                + sin(alpha) sin(gamma) cos(delta_M07),
+                    # where delta_M07 is the angle of the spherical triangle in
+                    # M07 Fig. 1, given by
+                    #   cos(i) = cos(theta) cos(psi) + sin(theta) sin(psi) cos(delta_M07).
                     # The normal tilts towards the nearer pole, so sin(gamma)
                     # changes sign at the equator; since sin_gamma >= 0 here,
                     # the sign is applied explicitly per hemisphere.
