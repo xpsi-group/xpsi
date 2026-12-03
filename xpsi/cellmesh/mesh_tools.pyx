@@ -23,7 +23,7 @@ cdef double radiusNormalised(double mu,
     Calculate the normalised radius (R(mu)/R_eq) based on the oblateness approximation from AlGendy &
     Morsink (2014) (see Eqs. 20-21 and Table 1 for coefficient values), a pulsar-specific
     relation, or a spherical star. The coefficient o2 comes from ``oblateness_func_o2``.
-    In the former case, this function models the shape of a rotating neutron star based on its spin and compactness.
+    Except in the spherical case, this function models the shape of a rotating neutron star based on its spin and compactness.
     It uses the colatitude (`mu`), the dimensionless spin parameter (`epsilon`), and the compactness
     (`zeta`) to compute the normalised radius.
 

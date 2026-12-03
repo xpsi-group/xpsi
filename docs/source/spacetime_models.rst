@@ -234,10 +234,13 @@ rapidly rotating stars,
     \frac{g(\theta)}{g_0} = 1
         + (c_e\epsilon + d_e\epsilon^2 + f_e\epsilon^3)\sin^2\theta
         + (c_p\epsilon + d_p\epsilon^2 + f_p\epsilon^3 - d_{60}\epsilon^2)\cos^2\theta
-        + d_{60}\epsilon^2\cos\theta,
+        + d_{60}\epsilon^2|\cos\theta|,
 
 where :math:`g_0 = GM / \bigl(R_{\rm eq}^2\sqrt{1 - 2\zeta}\bigr)` (`AM14`_,
-Eqs. 39 and 50, with the coefficients from their Tables 4 and 5).
+Eqs. 39 and 50, with the coefficients from their Tables 4 and 5). `AM14`_
+write :math:`\cos\theta` in the last term because their fit covers only
+:math:`0 \le \cos\theta \le 1`; X-PSI uses :math:`|\cos\theta|`, so that the
+gravity is symmetric about the equator.
 
 Choosing the shape
 ~~~~~~~~~~~~~~~~~~
