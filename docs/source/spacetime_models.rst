@@ -128,14 +128,14 @@ local radius :math:`R(\theta)`. `M07`_, Eq. 38 gives the delay relative to a
 radial photon from the same radius. Because :math:`R(\theta)` varies over an
 oblate surface, X-PSI refers all delays to a radial photon emitted from the
 equator, adding the radial light-travel time between :math:`R(\theta)` and
-:math:`R_{\rm eq}` (`Salmi et al. 2018 <S18_>`__, Eqs. 9–11, with
+:math:`R_{\rm eq}` (`Salmi et al. 2018 <S18_>`__, hereafter `S18`_, Eqs. 9–11, with
 :math:`r_{\rm ref} = R_{\rm eq}`).
 
 Because the surface is oblate, some photons that reach the observer are
 emitted *towards* the star (:math:`\alpha > \pi/2`). They pass through a
 turning point before escaping. Their bending angles and delays are given by
 `M07`_, Eqs. 40–45. X-PSI evaluates these integrals numerically, using the
-integrands of `Salmi et al. (2018) <S18_>`__, Appendix A, which remain finite
+integrands of `S18`_, Appendix A, which remain finite
 at the turning point. Higher-order images,
 for photons that are bent by more than :math:`\pi`, can also be included.
 
@@ -206,7 +206,7 @@ factor, :math:`\gamma\cos\sigma_{\rm em} = \cos\sigma/(1 - v\cos\xi)`, so the
 code evaluates the flux weight as :math:`\delta^3\cos\sigma/(1 - v\cos\xi)`.
 
 The derivation of the comoving area is given by
-`Nättilä & Pihajoki (2018) <NP18_>`__, Sect. 2.6, Eqs. 55–59, and by
+`Nättilä & Pihajoki (2018) <NP18_>`__ (hereafter `NP18`_), Sect. 2.6, Eqs. 55–59, and by
 `Lo et al. (2018) <Lo18_>`__, Sect. 1. `Lo et al. <Lo18_>`__ note that the
 factor :math:`\gamma` was missing from all earlier calculations that followed
 photons forward in time from the star to the observer, including `M07`_,
@@ -218,7 +218,7 @@ an extended spot it
 also changes the shape. The fractional error is at most :math:`\gamma - 1` at
 the fastest-moving point of the spot: for example, about 2% for a spot on the
 equator of a star spinning at 600 Hz (`Lo et al. 2018 <Lo18_>`__). The
-corrected OS formalism is also given by `Salmi et al. (2018) <S18_>`__,
+corrected OS formalism is also given by `S18`_,
 Sect. 2.1, Eqs. 5–7. X-PSI includes the correction, as discussed in `Bogdanov et al. (2019) <B19_>`__.
 
 For emission that does not change with time and is the same at every
@@ -339,15 +339,13 @@ Where this is implemented
      - `M07`_ Eq. 13
      - ``xpsi/cellmesh/global_mesh.pyx`` and the other mesh constructors
    * - Bending angle and time delay, including initially ingoing photons
-     - `M07`_ Eqs. 19–20, 38, 40–45; `Salmi et al. (2018) <S18_>`__ Eqs. 9–11 for the
-       reference radius and Appendix A for the integrands
+     - `M07`_ Eqs. 19–20, 38, 40–45; `S18`_ Eqs. 9–11, Appendix A
      - ``xpsi/cellmesh/rays.pyx``; lag calibration in
        ``HotRegion.__calibrate_lag`` and ``Everywhere._calibrate_lag``
    * - :math:`\cos\psi`, :math:`v`, :math:`\cos\xi`, :math:`\delta`,
        :math:`\cos\sigma`, :math:`\cos\sigma_{\rm em}`, redshift and flux
        factors
-     - `M07`_ Eqs. 15, 17, 30, 32–37, 39; :math:`\gamma` factor from
-       `Nättilä & Pihajoki (2018) <NP18_>`__ Eqs. 55–59
+     - `M07`_ Eqs. 15, 17, 30, 32–37, 39; `NP18`_ Eqs. 55–59 (:math:`\gamma`)
      - ``xpsi/cellmesh/integrator.pyx`` and its variants
        (``integrator_for_*.pyx``, ``integratorIQU*.pyx``)
    * - Effective gravity
