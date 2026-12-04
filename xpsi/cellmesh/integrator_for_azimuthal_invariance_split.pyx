@@ -335,7 +335,8 @@ def integrate(size_t numThreads,
         theta_i_over_pi = theta[i,0] / _pi
         # Oblate Schwarzschild + Doppler: see the comments in integrator.pyx
         # for the equation references (Morsink et al. 2007, M07). beta is the
-        # surface speed (M07 Eq. 34); Lorentz is 1/gamma.
+        # surface speed (M07 Eq. 34); Lorentz = sqrt(1 - beta^2) is the
+        # inverse Lorentz factor.
         beta = radius * omega * sin_theta_i / (c * Grav_z)
         beta_sq = beta * beta
         Lorentz = sqrt(1.0 - beta_sq)
