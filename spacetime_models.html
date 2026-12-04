@@ -1,0 +1,786 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="./">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Neutron star space-time models &mdash; x-psi 3.5.0b1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
+      <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="_static/jquery.js?v=5d32c60e"></script>
+      <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="_static/documentation_options.js?v=97082fbc"></script>
+      <script src="_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+      <script>window.MathJax = {"tex": {"inlineMath": [["$", "$"], ["\\(", "\\)"]], "processEscapes": true}, "options": {"ignoreHtmlClass": "tex2jax_ignore|mathjax_ignore|document", "processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
+      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+    <script src="_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="FAQs and common problems" href="FAQ.html" />
+    <link rel="prev" title="Overview" href="overview.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="index.html" class="icon icon-home">
+            x-psi
+              <img src="_static/xpsilogo_small.png" class="logo" alt="Logo"/>
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">User Guide</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="install.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="overview.html">Overview</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Neutron star space-time models</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#oblate-schwarzschild-plus-doppler">Oblate Schwarzschild plus Doppler</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#the-approximation">The approximation</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#dimensionless-parameters">Dimensionless parameters</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#shape-of-the-star">Shape of the star</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#light-bending-and-time-delays">Light bending and time delays</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#doppler-effects-and-aberration">Doppler effects and aberration</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#effective-surface-gravity">Effective surface gravity</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#choosing-the-shape">Choosing the shape</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#validity">Validity</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#where-this-is-implemented">Where this is implemented</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#quasi-kerr-ray-tracing-imaging">Quasi-Kerr ray tracing (imaging)</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#the-quasi-kerr-metric">The quasi-Kerr metric</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#image-plane-and-initial-conditions">Image plane and initial conditions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#integrating-the-rays">Integrating the rays</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#the-stellar-surface">The stellar surface</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#redshift-emission-angle-and-time-delays">Redshift, emission angle and time delays</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#flux-and-sky-maps">Flux and sky maps</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#accuracy-and-limitations">Accuracy and limitations</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#where-the-imaging-is-implemented">Where the imaging is implemented</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#references">References</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="FAQ.html">FAQs and common problems</a></li>
+<li class="toctree-l1"><a class="reference internal" href="applications.html">Publications</a></li>
+<li class="toctree-l1"><a class="reference internal" href="HPC_systems.html">HPC systems</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Development</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="code_of_conduct.html">Code of Conduct</a></li>
+<li class="toctree-l1"><a class="reference internal" href="contributing.html">Contributing</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ai_policy.html">Use of generative AI in contributions</a></li>
+<li class="toctree-l1"><a class="reference internal" href="history.html">History</a></li>
+<li class="toctree-l1"><a class="reference internal" href="todo.html">Future</a></li>
+<li class="toctree-l1"><a class="reference internal" href="acknowledgements.html">Team and acknowledgements</a></li>
+<li class="toctree-l1"><a class="reference internal" href="citation.html">Citation</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Tutorials</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="Start_here.html">Start here</a></li>
+<li class="toctree-l1"><a class="reference internal" href="XPSI_101.html">X-PSI 101 - For Beginners</a></li>
+<li class="toctree-l1"><a class="reference internal" href="Modeling.html">Modeling</a></li>
+<li class="toctree-l1"><a class="reference internal" href="Instrument_synergy.html">Instrument synergy</a></li>
+<li class="toctree-l1"><a class="reference internal" href="Hot_region_complexity.html">Hot region complexity</a></li>
+<li class="toctree-l1"><a class="reference internal" href="Global_surface_emission.html">Global surface emission</a></li>
+<li class="toctree-l1"><a class="reference internal" href="Surface_radiation_field_tools.html">Surface radiation field tools</a></li>
+<li class="toctree-l1"><a class="reference internal" href="Modeling_without_statistics.html">Modeling (without statistics)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="Polarization.html">Polarization</a></li>
+<li class="toctree-l1"><a class="reference internal" href="Post-processing.html">Post-processing</a></li>
+<li class="toctree-l1"><a class="reference internal" href="Emitting_patterns_2Dprojection.html">Emitting Patterns 2D Projection</a></li>
+<li class="toctree-l1"><a class="reference internal" href="Accretion_disk.html">Accretion disk</a></li>
+<li class="toctree-l1"><a class="reference internal" href="Other_Emission_Models.html">Other emission models</a></li>
+<li class="toctree-l1"><a class="reference internal" href="Multiple_imaging.html">Multiple imaging</a></li>
+<li class="toctree-l1"><a class="reference internal" href="Importance_sampling.html">Importance Sampling</a></li>
+<li class="toctree-l1"><a class="reference internal" href="Synthetic_data.html">Synthetic data</a></li>
+<li class="toctree-l1"><a class="reference internal" href="Module_generator_tutorial.html">Module generator tutorial</a></li>
+<li class="toctree-l1"><a class="reference internal" href="Example_script_and_modules.html">Example script and modules</a></li>
+<li class="toctree-l1"><a class="reference internal" href="Example_job.html">Example job</a></li>
+<li class="toctree-l1"><a class="reference internal" href="x_p_sbi.html">Posterior Inference using SBI</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="likelihood_api.html">Likelihood API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="extension_modules.html">Extension modules</a></li>
+<li class="toctree-l1"><a class="reference internal" href="posterior_api.html">Posterior API</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="index.html">x-psi</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Neutron star space-time models</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="_sources/spacetime_models.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="neutron-star-space-time-models">
+<span id="spacetime-models"></span><h1>Neutron star space-time models<a class="headerlink" href="#neutron-star-space-time-models" title="Link to this heading"></a></h1>
+<p>X-PSI uses two different treatments of the space-time outside the neutron
+star:</p>
+<ul class="simple">
+<li><p>the <strong>Oblate Schwarzschild plus Doppler</strong> (OS+D) approximation, which is used
+to compute pulse profiles, and therefore in all inference runs; and</p></li>
+<li><p><strong>numerical ray tracing in a quasi-Kerr metric</strong>, which is used to image the
+star (for example for sky maps) with <code class="xref py py-class docutils literal notranslate"><span class="pre">PhotospherePlotter</span></code>.</p></li>
+</ul>
+<p>This page describes the physics behind each approach, the papers it is based
+on, and the routines in the code that implement it. Equation numbers refer to
+the papers listed in <a class="reference internal" href="#spacetime-models-references"><span class="std std-ref">References</span></a>.</p>
+<nav class="contents local" id="on-this-page">
+<p class="topic-title">On this page</p>
+<ul class="simple">
+<li><p><a class="reference internal" href="#oblate-schwarzschild-plus-doppler" id="id1">Oblate Schwarzschild plus Doppler</a></p>
+<ul>
+<li><p><a class="reference internal" href="#the-approximation" id="id2">The approximation</a></p></li>
+<li><p><a class="reference internal" href="#dimensionless-parameters" id="id3">Dimensionless parameters</a></p></li>
+<li><p><a class="reference internal" href="#shape-of-the-star" id="id4">Shape of the star</a></p></li>
+<li><p><a class="reference internal" href="#light-bending-and-time-delays" id="id5">Light bending and time delays</a></p></li>
+<li><p><a class="reference internal" href="#doppler-effects-and-aberration" id="id6">Doppler effects and aberration</a></p></li>
+<li><p><a class="reference internal" href="#effective-surface-gravity" id="id7">Effective surface gravity</a></p></li>
+<li><p><a class="reference internal" href="#choosing-the-shape" id="id8">Choosing the shape</a></p></li>
+<li><p><a class="reference internal" href="#validity" id="id9">Validity</a></p></li>
+<li><p><a class="reference internal" href="#where-this-is-implemented" id="id10">Where this is implemented</a></p></li>
+</ul>
+</li>
+<li><p><a class="reference internal" href="#quasi-kerr-ray-tracing-imaging" id="id11">Quasi-Kerr ray tracing (imaging)</a></p>
+<ul>
+<li><p><a class="reference internal" href="#the-quasi-kerr-metric" id="id12">The quasi-Kerr metric</a></p></li>
+<li><p><a class="reference internal" href="#image-plane-and-initial-conditions" id="id13">Image plane and initial conditions</a></p></li>
+<li><p><a class="reference internal" href="#integrating-the-rays" id="id14">Integrating the rays</a></p></li>
+<li><p><a class="reference internal" href="#the-stellar-surface" id="id15">The stellar surface</a></p></li>
+<li><p><a class="reference internal" href="#redshift-emission-angle-and-time-delays" id="id16">Redshift, emission angle and time delays</a></p></li>
+<li><p><a class="reference internal" href="#flux-and-sky-maps" id="id17">Flux and sky maps</a></p></li>
+<li><p><a class="reference internal" href="#accuracy-and-limitations" id="id18">Accuracy and limitations</a></p></li>
+<li><p><a class="reference internal" href="#where-the-imaging-is-implemented" id="id19">Where the imaging is implemented</a></p></li>
+</ul>
+</li>
+<li><p><a class="reference internal" href="#references" id="id20">References</a></p></li>
+</ul>
+</nav>
+<section id="oblate-schwarzschild-plus-doppler">
+<h2><a class="toc-backref" href="#id1" role="doc-backlink">Oblate Schwarzschild plus Doppler</a><a class="headerlink" href="#oblate-schwarzschild-plus-doppler" title="Link to this heading"></a></h2>
+<section id="the-approximation">
+<h3><a class="toc-backref" href="#id2" role="doc-backlink">The approximation</a><a class="headerlink" href="#the-approximation" title="Link to this heading"></a></h3>
+<p>The OS+D approximation was introduced by <a class="reference external" href="https://scixplorer.org/abs/2007ApJ...663.1244M/abstract">Morsink et al. (2007)</a>, hereafter
+<a class="reference external" href="https://scixplorer.org/abs/2007ApJ...663.1244M/abstract">M07</a>. It extends the older Schwarzschild plus Doppler (S+D) approximation
+(<a class="reference external" href="https://scixplorer.org/abs/1998ApJ...499L..37M/abstract">Miller &amp; Lamb 1998</a>; <a class="reference external" href="https://scixplorer.org/abs/2003MNRAS.343.1301P/abstract">Poutanen &amp; Gierliński 2003</a>). In both, light
+bending is computed in the Schwarzschild metric, as if the star were not
+rotating. In S+D, rotation enters only through special-relativistic Doppler
+and aberration effects; OS+D also takes into account the oblate shape of the
+rotating star.</p>
+<p>Rapid rotation also makes the star oblate. <a class="reference external" href="https://scixplorer.org/abs/2007ApJ...654..458C/abstract">Cadeau et al. (2007)</a> showed, by
+ray tracing in the exact numerical metric of rapidly rotating stars, that the
+oblate <em>shape</em> of the surface has a significant effect on pulse profiles,
+whereas frame dragging and the rotation-induced changes to the exterior metric
+have only a small effect. The OS+D approximation therefore:</p>
+<ol class="arabic simple">
+<li><p>places the emitting surface on an <strong>oblate</strong> surface <span class="math notranslate nohighlight">\(R(\theta)\)</span>;</p></li>
+<li><p>propagates photons from that surface to the observer along <strong>Schwarzschild</strong>
+geodesics, which give the light-bending angles and arrival-time delays; and</p></li>
+<li><p>adds the <strong>Doppler</strong> shift, Doppler boost and aberration caused by the
+motion of the surface, in the same way as in the S+D approximation.</p></li>
+</ol>
+<p>The main effects of oblateness are geometric. The surface normal is tilted
+away from the radial direction, which changes both the projected area of a
+surface element and which parts of the surface are visible to the observer
+(<a class="reference external" href="https://scixplorer.org/abs/2007ApJ...663.1244M/abstract">M07</a>, Section 4).</p>
+<p>Many of the expressions below, for example for the light bending, time
+delays, Doppler factor and aberration, are the same as in the S+D
+approximation (e.g. <a class="reference external" href="https://scixplorer.org/abs/2003MNRAS.343.1301P/abstract">Poutanen &amp; Gierliński 2003</a>), only evaluated at
+the local radius <span class="math notranslate nohighlight">\(R(\theta)\)</span>. What <a class="reference external" href="https://scixplorer.org/abs/2007ApJ...663.1244M/abstract">M07</a> added are the effects of the
+tilted surface and of the photons that are initially emitted towards the star.
+For convenience, the equation numbers below refer mainly to <a class="reference external" href="https://scixplorer.org/abs/2007ApJ...663.1244M/abstract">M07</a>.</p>
+</section>
+<section id="dimensionless-parameters">
+<h3><a class="toc-backref" href="#id3" role="doc-backlink">Dimensionless parameters</a><a class="headerlink" href="#dimensionless-parameters" title="Link to this heading"></a></h3>
+<p>The shape of the star and the other “universal” relations below depend on two
+dimensionless combinations of the gravitational mass <span class="math notranslate nohighlight">\(M\)</span>, the
+equatorial radius <span class="math notranslate nohighlight">\(R_{\rm eq}\)</span> and the angular spin frequency
+<span class="math notranslate nohighlight">\(\Omega = 2\pi f\)</span>:</p>
+<div class="math notranslate nohighlight">
+\[\zeta = \frac{GM}{R_{\rm eq}c^2},
+\qquad
+\epsilon = \frac{\Omega^2 R_{\rm eq}^3}{GM}\]</div>
+<p>(<a class="reference external" href="https://scixplorer.org/abs/2007ApJ...663.1244M/abstract">M07</a>, Eqs. 9 and 10; <a class="reference external" href="https://scixplorer.org/abs/2014ApJ...791...78A/abstract">AlGendy &amp; Morsink 2014</a>, hereafter <a class="reference external" href="https://scixplorer.org/abs/2014ApJ...791...78A/abstract">AM14</a>, Eqs. 1 and 2,
+where they are called <span class="math notranslate nohighlight">\(x\)</span> and <span class="math notranslate nohighlight">\(\bar{\Omega}^2\)</span>). In X-PSI these
+are available as <a class="reference internal" href="spacetime.html#xpsi.Spacetime.Spacetime.zeta" title="xpsi.Spacetime.Spacetime.zeta"><code class="xref py py-attr docutils literal notranslate"><span class="pre">zeta</span></code></a> and
+<a class="reference internal" href="spacetime.html#xpsi.Spacetime.Spacetime.epsilon" title="xpsi.Spacetime.Spacetime.epsilon"><code class="xref py py-attr docutils literal notranslate"><span class="pre">epsilon</span></code></a>. <span class="math notranslate nohighlight">\(R_{\rm eq}\)</span> is the
+circumferential radius of the equator, which is the <code class="docutils literal notranslate"><span class="pre">radius</span></code> parameter of
+<a class="reference internal" href="spacetime.html#xpsi.Spacetime.Spacetime" title="xpsi.Spacetime.Spacetime"><code class="xref py py-class docutils literal notranslate"><span class="pre">Spacetime</span></code></a>.</p>
+</section>
+<section id="shape-of-the-star">
+<h3><a class="toc-backref" href="#id4" role="doc-backlink">Shape of the star</a><a class="headerlink" href="#shape-of-the-star" title="Link to this heading"></a></h3>
+<p>By default, X-PSI uses the universal relation for the oblate shape of <a class="reference external" href="https://scixplorer.org/abs/2014ApJ...791...78A/abstract">AM14</a>,</p>
+<div class="math notranslate nohighlight">
+\[\frac{R(\theta)}{R_{\rm eq}} = 1 + o_2(\zeta, \epsilon)\cos^2\theta,
+\qquad
+o_2 = \epsilon\,(-0.788 + 1.030\,\zeta),\]</div>
+<p>where <span class="math notranslate nohighlight">\(\theta\)</span> is the colatitude (<a class="reference external" href="https://scixplorer.org/abs/2014ApJ...791...78A/abstract">AM14</a>, Eqs. 20 and 21, with the
+coefficients from their Table 1). This replaces the Legendre-polynomial fit
+originally given in <a class="reference external" href="https://scixplorer.org/abs/2007ApJ...663.1244M/abstract">M07</a> (their Eq. 8 and Table 1). <a class="reference external" href="https://scixplorer.org/abs/2014ApJ...791...78A/abstract">AM14</a> fitted the relation
+to stars with <span class="math notranslate nohighlight">\(\epsilon \lesssim 0.1\)</span>, using a more recent set of
+equations of state, and imposed <span class="math notranslate nohighlight">\(R(\pi/2) = R_{\rm eq}\)</span> exactly.</p>
+<p>The tilt of the surface is described by the function</p>
+<div class="math notranslate nohighlight">
+\[f(\theta) = \frac{1}{R}\left(1 - \frac{2GM}{Rc^2}\right)^{-1/2}
+            \frac{{\rm d}R}{{\rm d}\theta}\]</div>
+<p>(<a class="reference external" href="https://scixplorer.org/abs/2007ApJ...663.1244M/abstract">M07</a>, Eq. 3). From it follow the angle <span class="math notranslate nohighlight">\(\gamma\)</span> between the surface
+normal and the radial direction, <span class="math notranslate nohighlight">\(\cos\gamma = (1 + f^2)^{-1/2}\)</span> (<a class="reference external" href="https://scixplorer.org/abs/2007ApJ...663.1244M/abstract">M07</a>,
+Eq. 13), and the proper area of a surface element,
+<span class="math notranslate nohighlight">\({\rm d}S = R^2(\theta)\,(1 + f^2)^{1/2}\sin\theta\,{\rm d}\theta\,{\rm d}\phi\)</span>
+(<a class="reference external" href="https://scixplorer.org/abs/2007ApJ...663.1244M/abstract">M07</a>, Eq. 2).</p>
+</section>
+<section id="light-bending-and-time-delays">
+<h3><a class="toc-backref" href="#id5" role="doc-backlink">Light bending and time delays</a><a class="headerlink" href="#light-bending-and-time-delays" title="Link to this heading"></a></h3>
+<p>For a point on the surface at colatitude <span class="math notranslate nohighlight">\(\theta\)</span> and rotational phase
+<span class="math notranslate nohighlight">\(\phi\)</span>, observed at inclination <span class="math notranslate nohighlight">\(i\)</span>, the light-bending angle
+<span class="math notranslate nohighlight">\(\psi\)</span> satisfies</p>
+<div class="math notranslate nohighlight">
+\[\cos\psi = \cos i\cos\theta + \sin i\sin\theta\cos\phi\]</div>
+<p>(<a class="reference external" href="https://scixplorer.org/abs/2007ApJ...663.1244M/abstract">M07</a>, Eq. 15). The emission angle <span class="math notranslate nohighlight">\(\alpha\)</span>, measured from the radial
+direction, is related to <span class="math notranslate nohighlight">\(\psi\)</span> through the impact parameter <span class="math notranslate nohighlight">\(b\)</span>
+(<a class="reference external" href="https://scixplorer.org/abs/2007ApJ...663.1244M/abstract">M07</a>, Eqs. 19 and 20), and the relative arrival time of a photon is given by
+<a class="reference external" href="https://scixplorer.org/abs/2007ApJ...663.1244M/abstract">M07</a>, Eq. 38. Both integrals are evaluated in the Schwarzschild metric at the
+local radius <span class="math notranslate nohighlight">\(R(\theta)\)</span>. <a class="reference external" href="https://scixplorer.org/abs/2007ApJ...663.1244M/abstract">M07</a>, Eq. 38 gives the delay relative to a
+radial photon from the same radius. Because <span class="math notranslate nohighlight">\(R(\theta)\)</span> varies over an
+oblate surface, X-PSI refers all delays to a radial photon emitted from the
+equator, adding the radial light-travel time between <span class="math notranslate nohighlight">\(R(\theta)\)</span> and
+<span class="math notranslate nohighlight">\(R_{\rm eq}\)</span> (<a class="reference external" href="https://scixplorer.org/abs/2018A%26A...618A.161S/abstract">Salmi et al. 2018</a>, hereafter <a class="reference external" href="https://scixplorer.org/abs/2018A%26A...618A.161S/abstract">S18</a>, Eqs. 9–11, with
+<span class="math notranslate nohighlight">\(r_{\rm ref} = R_{\rm eq}\)</span>).</p>
+<p>Because the surface is oblate, some photons that reach the observer are
+emitted <em>towards</em> the star (<span class="math notranslate nohighlight">\(\alpha &gt; \pi/2\)</span>). They pass through a
+turning point before escaping. Their bending angles and delays are given by
+<a class="reference external" href="https://scixplorer.org/abs/2007ApJ...663.1244M/abstract">M07</a>, Eqs. 40–45. X-PSI evaluates these integrals numerically, using the
+integrands of <a class="reference external" href="https://scixplorer.org/abs/2018A%26A...618A.161S/abstract">S18</a>, Appendix A, which remain finite
+at the turning point. Higher-order images,
+for photons that are bent by more than <span class="math notranslate nohighlight">\(\pi\)</span>, can also be included.</p>
+</section>
+<section id="doppler-effects-and-aberration">
+<h3><a class="toc-backref" href="#id6" role="doc-backlink">Doppler effects and aberration</a><a class="headerlink" href="#doppler-effects-and-aberration" title="Link to this heading"></a></h3>
+<p>The notation in this section differs from that of <a class="reference external" href="https://scixplorer.org/abs/2007ApJ...663.1244M/abstract">M07</a>, who write
+<span class="math notranslate nohighlight">\(\beta\)</span> for <span class="math notranslate nohighlight">\(\sigma\)</span>, <span class="math notranslate nohighlight">\(\delta\)</span> for the angle <span class="math notranslate nohighlight">\(\beta\)</span>
+of the spherical triangle, and <span class="math notranslate nohighlight">\(\eta\)</span> for the Doppler factor
+<span class="math notranslate nohighlight">\(\delta\)</span>.</p>
+<p>The surface moves with speed</p>
+<div class="math notranslate nohighlight">
+\[v = \frac{\Omega R(\theta)\sin\theta}{c}\left(1 - \frac{2GM}{R(\theta)c^2}\right)^{-1/2}\]</div>
+<p>(<a class="reference external" href="https://scixplorer.org/abs/2007ApJ...663.1244M/abstract">M07</a>, Eq. 34), measured by a static observer at the surface. The angle
+<span class="math notranslate nohighlight">\(\xi\)</span> between the velocity and the initial photon direction follows from
+<a class="reference external" href="https://scixplorer.org/abs/2007ApJ...663.1244M/abstract">M07</a>, Eq. 35, and the Doppler factor is</p>
+<div class="math notranslate nohighlight">
+\[\delta = \frac{\sqrt{1 - v^2}}{1 - v\cos\xi}\]</div>
+<p>(<a class="reference external" href="https://scixplorer.org/abs/2007ApJ...663.1244M/abstract">M07</a>, Eq. 33). The angle <span class="math notranslate nohighlight">\(\sigma\)</span> between the initial photon direction
+and the surface <em>normal</em>, as seen by a static observer, is</p>
+<div class="math notranslate nohighlight">
+\[\cos\sigma = \cos\alpha\cos\gamma + \sin\alpha\sin\gamma\cos\beta\]</div>
+<p>(<a class="reference external" href="https://scixplorer.org/abs/2007ApJ...663.1244M/abstract">M07</a>, Eq. 17), where <span class="math notranslate nohighlight">\(\beta\)</span> is the angle of the spherical triangle
+shown in <a class="reference external" href="https://scixplorer.org/abs/2007ApJ...663.1244M/abstract">M07</a>, Fig. 1. In the frame comoving with the surface, aberration
+changes this angle to <span class="math notranslate nohighlight">\(\cos\sigma_{\rm em} = \delta\cos\sigma\)</span> (<a class="reference external" href="https://scixplorer.org/abs/2007ApJ...663.1244M/abstract">M07</a>,
+Eq. 36). A surface element is visible when <span class="math notranslate nohighlight">\(\cos\sigma &gt; 0\)</span>.</p>
+<p>The observed photon energy is
+<span class="math notranslate nohighlight">\(E_{\rm obs} = \delta\,(1 - 2GM/Rc^2)^{1/2}\,E_{\rm em}\)</span> (<a class="reference external" href="https://scixplorer.org/abs/2007ApJ...663.1244M/abstract">M07</a>, Eq. 32).
+The local specific intensity of the atmosphere model is evaluated at
+<span class="math notranslate nohighlight">\(E_{\rm em}\)</span> and <span class="math notranslate nohighlight">\(\cos\sigma_{\rm em}\)</span>. The observed flux follows
+from <a class="reference external" href="https://scixplorer.org/abs/2007ApJ...663.1244M/abstract">M07</a>, Eqs. 30, 37 and 39. The solid angle of a surface element (<a class="reference external" href="https://scixplorer.org/abs/2007ApJ...663.1244M/abstract">M07</a>,
+Eq. 30) contains <span class="math notranslate nohighlight">\(\cos\sigma\)</span> where a spherical star would have
+<span class="math notranslate nohighlight">\(\cos\alpha\)</span>. This is the “tilt” correction for oblateness.</p>
+<p>X-PSI also includes a correction to <a class="reference external" href="https://scixplorer.org/abs/2007ApJ...663.1244M/abstract">M07</a>, Eq. 39: the emitting area must
+be measured in the frame comoving with the surface, using simultaneity for
+comoving observers. In the form of <a class="reference external" href="https://scixplorer.org/abs/2019ApJ...887L..26B/abstract">Bogdanov et al. (2019)</a>, Eq. 31,
+the flux from a surface element is</p>
+<div class="math notranslate nohighlight">
+\[{\rm d}F(E) = \left(1 - \frac{2GM}{Rc^2}\right)^{1/2}
+    \delta^3\, I'(E', \sigma_{\rm em})\, \cos\sigma_{\rm em}\,
+    \left|\frac{\partial\cos\alpha}{\partial\cos\psi}\right|
+    \frac{{\rm d}S'}{D^2},\]</div>
+<p>where primes denote the comoving frame,
+<span class="math notranslate nohighlight">\(\cos\sigma_{\rm em} = \delta\cos\sigma\)</span> as above, and the comoving
+area <span class="math notranslate nohighlight">\({\rm d}S' = \gamma\,{\rm d}S\)</span> is larger than the static-frame
+area <span class="math notranslate nohighlight">\({\rm d}S\)</span> (<a class="reference external" href="https://scixplorer.org/abs/2007ApJ...663.1244M/abstract">M07</a>, Eq. 2) by the Lorentz factor
+<span class="math notranslate nohighlight">\(\gamma = (1 - v^2)^{-1/2}\)</span> (not to be confused with the tilt angle
+<span class="math notranslate nohighlight">\(\gamma\)</span> above). Written in static-frame quantities this is
+<span class="math notranslate nohighlight">\(\delta^4\gamma\cos\sigma\,{\rm d}S\)</span>, one factor of <span class="math notranslate nohighlight">\(\gamma\)</span> more
+than <a class="reference external" href="https://scixplorer.org/abs/2007ApJ...663.1244M/abstract">M07</a>, Eq. 39. Because <span class="math notranslate nohighlight">\(\delta = 1/[\gamma(1 - v\cos\xi)]\)</span>, the
+<span class="math notranslate nohighlight">\(\gamma\)</span> from the area cancels the <span class="math notranslate nohighlight">\(1/\gamma\)</span> inside one Doppler
+factor, <span class="math notranslate nohighlight">\(\gamma\cos\sigma_{\rm em} = \cos\sigma/(1 - v\cos\xi)\)</span>, so the
+code evaluates the flux weight as <span class="math notranslate nohighlight">\(\delta^3\cos\sigma/(1 - v\cos\xi)\)</span>.</p>
+<p>The derivation of the comoving area is given by
+<a class="reference external" href="https://scixplorer.org/abs/2018A%26A...615A..50N/abstract">Nättilä &amp; Pihajoki (2018)</a> (hereafter <a class="reference external" href="https://scixplorer.org/abs/2018A%26A...615A..50N/abstract">NP18</a>), Sect. 2.6, Eqs. 55–59, and by
+<a class="reference external" href="https://scixplorer.org/abs/2018ApJ...854..187L/abstract">Lo et al. (2018)</a>, Sect. 1. <a class="reference external" href="https://scixplorer.org/abs/2018ApJ...854..187L/abstract">Lo et al.</a> note that the
+factor <span class="math notranslate nohighlight">\(\gamma\)</span> was missing from all earlier calculations that followed
+photons forward in time from the star to the observer, including <a class="reference external" href="https://scixplorer.org/abs/2007ApJ...663.1244M/abstract">M07</a>,
+<a class="reference external" href="https://scixplorer.org/abs/2007ApJ...654..458C/abstract">Cadeau et al. (2007)</a> and
+<a class="reference external" href="https://scixplorer.org/abs/2003MNRAS.343.1301P/abstract">Poutanen &amp; Gierliński (2003)</a>. Leaving it out makes the flux from
+each surface element too small by a factor <span class="math notranslate nohighlight">\(1/\gamma\)</span>. For a small spot
+this changes only the normalization of the pulse profile, not its shape. For
+an extended spot it
+also changes the shape. The fractional error is at most <span class="math notranslate nohighlight">\(\gamma - 1\)</span> at
+the fastest-moving point of the spot: for example, about 2% for a spot on the
+equator of a star spinning at 600 Hz (<a class="reference external" href="https://scixplorer.org/abs/2018ApJ...854..187L/abstract">Lo et al. 2018</a>). The
+corrected OS formalism is also given by <a class="reference external" href="https://scixplorer.org/abs/2018A%26A...618A.161S/abstract">S18</a>,
+Sect. 2.1, Eqs. 5–7. X-PSI includes the correction, as discussed in <a class="reference external" href="https://scixplorer.org/abs/2019ApJ...887L..26B/abstract">Bogdanov et al. (2019)</a>.</p>
+<p>For emission that does not change with time and is the same at every
+azimuth (for example a uniform surface modelled with
+<a class="reference internal" href="elsewhere.html#xpsi.Elsewhere.Elsewhere" title="xpsi.Elsewhere.Elsewhere"><code class="xref py py-class docutils literal notranslate"><span class="pre">Elsewhere</span></code></a>, or <a class="reference internal" href="everywhere.html#xpsi.Everywhere.Everywhere" title="xpsi.Everywhere.Everywhere"><code class="xref py py-class docutils literal notranslate"><span class="pre">Everywhere</span></code></a> with
+time-invariant emission), X-PSI sums the whole surface at a single instant and
+uses a flux weight <span class="math notranslate nohighlight">\(\delta^3\cos\sigma\)</span> instead of
+<span class="math notranslate nohighlight">\(\delta^3\cos\sigma/(1 - v\cos\xi)\)</span>. The extra factor
+<span class="math notranslate nohighlight">\(1/(1 - v\cos\xi) = \delta\gamma\)</span> for moving, localised emission is the
+arrival-time factor of <a class="reference external" href="https://scixplorer.org/abs/2007ApJ...654..458C/abstract">Cadeau et al. (2007)</a>, Sect. 2.7, Eqs. 33
+and 40 (their Eq. 41 omits the <span class="math notranslate nohighlight">\(\gamma\)</span>, see
+<a class="reference external" href="https://scixplorer.org/abs/2018ApJ...854..187L/abstract">Lo et al. 2018</a>); it is the same factor that appears above as the
+comoving area combined with the aberrated emission angle. It does not apply to
+a steady, azimuthally symmetric surface summed at a single instant.</p>
+</section>
+<section id="effective-surface-gravity">
+<h3><a class="toc-backref" href="#id7" role="doc-backlink">Effective surface gravity</a><a class="headerlink" href="#effective-surface-gravity" title="Link to this heading"></a></h3>
+<p>Atmosphere models depend on the local effective gravity, which varies over
+the surface of a rotating star. By default, X-PSI uses the universal fit of <a class="reference external" href="https://scixplorer.org/abs/2014ApJ...791...78A/abstract">AM14</a> for
+rapidly rotating stars,</p>
+<div class="math notranslate nohighlight">
+\[\frac{g(\theta)}{g_0} = 1
+    + (c_e\epsilon + d_e\epsilon^2 + f_e\epsilon^3)\sin^2\theta
+    + (c_p\epsilon + d_p\epsilon^2 + f_p\epsilon^3 - d_{60}\epsilon^2)\cos^2\theta
+    + d_{60}\epsilon^2|\cos\theta|,\]</div>
+<p>where <span class="math notranslate nohighlight">\(g_0 = GM / \bigl(R_{\rm eq}^2\sqrt{1 - 2\zeta}\bigr)\)</span> (<a class="reference external" href="https://scixplorer.org/abs/2014ApJ...791...78A/abstract">AM14</a>,
+Eqs. 39 and 50, with the coefficients from their Tables 4 and 5). <a class="reference external" href="https://scixplorer.org/abs/2014ApJ...791...78A/abstract">AM14</a>
+write <span class="math notranslate nohighlight">\(\cos\theta\)</span> in the last term because their fit covers only
+<span class="math notranslate nohighlight">\(0 \le \cos\theta \le 1\)</span>; X-PSI uses <span class="math notranslate nohighlight">\(|\cos\theta|\)</span>, so that the
+gravity is symmetric about the equator.</p>
+</section>
+<section id="choosing-the-shape">
+<h3><a class="toc-backref" href="#id8" role="doc-backlink">Choosing the shape</a><a class="headerlink" href="#choosing-the-shape" title="Link to this heading"></a></h3>
+<p>The shape and effective gravity are chosen together, with the <code class="docutils literal notranslate"><span class="pre">name</span></code>
+argument of <a class="reference internal" href="star.html#xpsi.Star.Star" title="xpsi.Star.Star"><code class="xref py py-class docutils literal notranslate"><span class="pre">Star</span></code></a>. The choice is stored in the spacetime and
+can be read from <a class="reference internal" href="spacetime.html#xpsi.Spacetime.Spacetime.obl_surfgrav" title="xpsi.Spacetime.Spacetime.obl_surfgrav"><code class="xref py py-attr docutils literal notranslate"><span class="pre">obl_surfgrav</span></code></a>:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">'universal'</span></code> (the default) uses the <a class="reference external" href="https://scixplorer.org/abs/2014ApJ...791...78A/abstract">AM14</a> oblate shape and effective
+gravity described above.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">'sphere'</span></code> uses a spherical surface, <span class="math notranslate nohighlight">\(R(\theta) = R_{\rm eq}\)</span> and
+<span class="math notranslate nohighlight">\(f = 0\)</span>, which reduces OS+D to the S+D approximation. The effective
+gravity is then <span class="math notranslate nohighlight">\(g_0\)</span> everywhere on the surface. This option is meant
+for comparisons, not for modelling rapidly rotating stars.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">'psr</span> <span class="pre">j1231-1411'</span></code> and <code class="docutils literal notranslate"><span class="pre">'psr</span> <span class="pre">j1614-2230'</span></code> use relations for the shape
+and effective gravity that are fitted for the spin frequency of one
+particular pulsar, in place of the universal relations. The J1614−2230
+relations are described by <a class="reference external" href="https://scixplorer.org/abs/arXiv:2609.00172/abstract">Mauviard et al. (2026)</a>; the J1231−1411
+relations are from Kini et al. (in preparation).</p></li>
+</ul>
+<p>The shape always has the form <span class="math notranslate nohighlight">\(R(\theta)/R_{\rm eq} = 1 +
+\epsilon\,o_2(\zeta)\cos^2\theta\)</span>; only the function <span class="math notranslate nohighlight">\(o_2(\zeta)\)</span>
+changes. The effective gravity for J1231−1411 keeps the functional form of
+<a class="reference external" href="https://scixplorer.org/abs/2014ApJ...791...78A/abstract">AM14</a>, Eq. 50, with refitted coefficients, whereas J1614−2230 uses its own
+fitting formula (see the docstrings in
+<code class="docutils literal notranslate"><span class="pre">xpsi/surface_radiation_field/effective_gravity_universal.pyx</span></code>). Shorthand
+aliases are accepted (for example
+<code class="docutils literal notranslate"><span class="pre">'j1614'</span></code>), and are listed in
+<code class="xref py py-attr docutils literal notranslate"><span class="pre">STAR_OBLATENESS_SURFGRAV_ALIASES</span></code>. Names for
+further pulsars are reserved but raise <code class="xref py py-class docutils literal notranslate"><span class="pre">NotImplementedError</span></code> until
+their coefficients are added.</p>
+</section>
+<section id="validity">
+<h3><a class="toc-backref" href="#id9" role="doc-backlink">Validity</a><a class="headerlink" href="#validity" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p>Frame dragging and the quadrupole moment of the exterior metric are
+neglected. <a class="reference external" href="https://scixplorer.org/abs/2007ApJ...654..458C/abstract">Cadeau et al. (2007)</a> found that these have only a small effect on
+pulse profiles. <a class="reference external" href="https://scixplorer.org/abs/2007ApJ...663.1244M/abstract">M07</a> (Section 5) showed that OS light curves agree closely
+with exact ray tracing for a very oblate test star spinning at 600 Hz.</p></li>
+<li><p>The <a class="reference external" href="https://scixplorer.org/abs/2014ApJ...791...78A/abstract">AM14</a> shape relation was fitted in the slow-rotation regime,
+<span class="math notranslate nohighlight">\(\epsilon \lesssim 0.1\)</span>, which covers most realistic neutron stars
+spinning below about 600–700 Hz (<a class="reference external" href="https://scixplorer.org/abs/2014ApJ...791...78A/abstract">AM14</a>, Section 2.1). The effective-gravity
+relation was fitted up to the mass-shedding limit.</p></li>
+<li><p>The universal relations have a small residual dependence on the equation of
+state, at the per-cent level (<a class="reference external" href="https://scixplorer.org/abs/2014ApJ...791...78A/abstract">AM14</a>).</p></li>
+<li><p>For slowly rotating stars (below about 300 Hz) oblateness matters less, and
+the S+D approximation is often sufficient (<a class="reference external" href="https://scixplorer.org/abs/2007ApJ...663.1244M/abstract">M07</a>, Section 1).</p></li>
+</ul>
+</section>
+<section id="where-this-is-implemented">
+<h3><a class="toc-backref" href="#id10" role="doc-backlink">Where this is implemented</a><a class="headerlink" href="#where-this-is-implemented" title="Link to this heading"></a></h3>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 35.0%" />
+<col style="width: 30.0%" />
+<col style="width: 35.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Quantity</p></th>
+<th class="head"><p>Reference</p></th>
+<th class="head"><p>Code</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><span class="math notranslate nohighlight">\(\zeta\)</span>, <span class="math notranslate nohighlight">\(\epsilon\)</span></p></td>
+<td><p><a class="reference external" href="https://scixplorer.org/abs/2007ApJ...663.1244M/abstract">M07</a> Eqs. 9–10; <a class="reference external" href="https://scixplorer.org/abs/2014ApJ...791...78A/abstract">AM14</a> Eqs. 1–2</p></td>
+<td><p><a class="reference internal" href="spacetime.html#xpsi.Spacetime.Spacetime.zeta" title="xpsi.Spacetime.Spacetime.zeta"><code class="xref py py-attr docutils literal notranslate"><span class="pre">zeta</span></code></a>,
+<a class="reference internal" href="spacetime.html#xpsi.Spacetime.Spacetime.epsilon" title="xpsi.Spacetime.Spacetime.epsilon"><code class="xref py py-attr docutils literal notranslate"><span class="pre">epsilon</span></code></a></p></td>
+</tr>
+<tr class="row-odd"><td><p>Oblate shape <span class="math notranslate nohighlight">\(R(\theta)\)</span></p></td>
+<td><p><a class="reference external" href="https://scixplorer.org/abs/2014ApJ...791...78A/abstract">AM14</a> Eqs. 20–21, Table 1</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">radiusNormalised</span></code> in <code class="docutils literal notranslate"><span class="pre">xpsi/cellmesh/mesh_tools.pyx</span></code>, with
+<span class="math notranslate nohighlight">\(o_2\)</span> from <code class="docutils literal notranslate"><span class="pre">oblateness_func_o2</span></code> in
+<code class="docutils literal notranslate"><span class="pre">xpsi/surface_radiation_field/effective_gravity_universal.pyx</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>Tilt function <span class="math notranslate nohighlight">\(f(\theta)\)</span></p></td>
+<td><p><a class="reference external" href="https://scixplorer.org/abs/2007ApJ...663.1244M/abstract">M07</a> Eq. 3</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">f_theta</span></code> in <code class="docutils literal notranslate"><span class="pre">xpsi/cellmesh/mesh_tools.pyx</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>Surface area element</p></td>
+<td><p><a class="reference external" href="https://scixplorer.org/abs/2007ApJ...663.1244M/abstract">M07</a> Eq. 2</p></td>
+<td><p>integrands in <code class="docutils literal notranslate"><span class="pre">xpsi/cellmesh/mesh_tools.pyx</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>Normal tilt <span class="math notranslate nohighlight">\(\cos\gamma\)</span></p></td>
+<td><p><a class="reference external" href="https://scixplorer.org/abs/2007ApJ...663.1244M/abstract">M07</a> Eq. 13</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">xpsi/cellmesh/global_mesh.pyx</span></code> and the other mesh constructors</p></td>
+</tr>
+<tr class="row-odd"><td><p>Bending angle and time delay, including initially ingoing photons</p></td>
+<td><p><a class="reference external" href="https://scixplorer.org/abs/2007ApJ...663.1244M/abstract">M07</a> Eqs. 19–20, 38, 40–45; <a class="reference external" href="https://scixplorer.org/abs/2018A%26A...618A.161S/abstract">S18</a> Eqs. 9–11, Appendix A</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">xpsi/cellmesh/rays.pyx</span></code>; lag calibration in
+<code class="docutils literal notranslate"><span class="pre">HotRegion.__calibrate_lag</span></code> and <code class="docutils literal notranslate"><span class="pre">Everywhere._calibrate_lag</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><span class="math notranslate nohighlight">\(\cos\psi\)</span>, <span class="math notranslate nohighlight">\(v\)</span>, <span class="math notranslate nohighlight">\(\cos\xi\)</span>, <span class="math notranslate nohighlight">\(\delta\)</span>,
+<span class="math notranslate nohighlight">\(\cos\sigma\)</span>, <span class="math notranslate nohighlight">\(\cos\sigma_{\rm em}\)</span>, redshift and flux
+factors</p></td>
+<td><p><a class="reference external" href="https://scixplorer.org/abs/2007ApJ...663.1244M/abstract">M07</a> Eqs. 15, 17, 30, 32–37, 39; <a class="reference external" href="https://scixplorer.org/abs/2018A%26A...615A..50N/abstract">NP18</a> Eqs. 55–59 (<span class="math notranslate nohighlight">\(\gamma\)</span>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">xpsi/cellmesh/integrator.pyx</span></code> and its variants
+(<code class="docutils literal notranslate"><span class="pre">integrator_for_*.pyx</span></code>, <code class="docutils literal notranslate"><span class="pre">integratorIQU*.pyx</span></code>)</p></td>
+</tr>
+<tr class="row-odd"><td><p>Effective gravity</p></td>
+<td><p><a class="reference external" href="https://scixplorer.org/abs/2014ApJ...791...78A/abstract">AM14</a> Eqs. 39, 50, Tables 4–5</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">effectiveGravity</span></code> in
+<code class="docutils literal notranslate"><span class="pre">xpsi/surface_radiation_field/effective_gravity_universal.pyx</span></code>,
+which selects <code class="docutils literal notranslate"><span class="pre">grav_algendy_morsink_2014</span></code>, <code class="docutils literal notranslate"><span class="pre">grav_sphere</span></code> or a
+pulsar-specific function</p></td>
+</tr>
+<tr class="row-even"><td><p>Choice of relations</p></td>
+<td><p>—</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">name</span></code> argument of <a class="reference internal" href="star.html#xpsi.Star.Star" title="xpsi.Star.Star"><code class="xref py py-class docutils literal notranslate"><span class="pre">Star</span></code></a>;
+<a class="reference internal" href="spacetime.html#xpsi.Spacetime.Spacetime.obl_surfgrav" title="xpsi.Spacetime.Spacetime.obl_surfgrav"><code class="xref py py-attr docutils literal notranslate"><span class="pre">obl_surfgrav</span></code></a></p></td>
+</tr>
+</tbody>
+</table>
+<p>For a description of the OS+D implementation as used for NICER pulse-profile
+modelling, see also <a class="reference external" href="https://scixplorer.org/abs/2019ApJ...887L..26B/abstract">Bogdanov et al. (2019)</a>.</p>
+</section>
+</section>
+<section id="quasi-kerr-ray-tracing-imaging">
+<h2><a class="toc-backref" href="#id11" role="doc-backlink">Quasi-Kerr ray tracing (imaging)</a><a class="headerlink" href="#quasi-kerr-ray-tracing-imaging" title="Link to this heading"></a></h2>
+<p>To produce images of the star, such as sky maps and their animations, X-PSI
+traces rays <em>backwards</em> from a grid of pixels on the image plane of a distant
+observer until they hit the stellar surface. This is done by the
+<code class="docutils literal notranslate"><span class="pre">xpsi.pixelmesh</span></code> extension, called from
+<code class="xref py py-meth docutils literal notranslate"><span class="pre">image()</span></code>. The method follows
+<a class="reference external" href="https://scixplorer.org/abs/2012ApJ...745....1P/abstract">Psaltis &amp; Johannsen (2012)</a> and its application to rapidly
+rotating neutron stars by <a class="reference external" href="https://scixplorer.org/abs/2012ApJ...753..175B/abstract">Bauböck et al. (2012)</a>. Unlike OS+D, the
+exterior space-time includes frame dragging and the star’s mass quadrupole
+moment. The approach is general but much slower than OS+D, and it is not used
+for pulse-profile computation during inference. Its uses are visualisation,
+and independent checks of OS+D: an earlier version of this image-plane code
+was cross-checked against the OS+D pulse profiles in the limit of zero spin
+(<a class="reference external" href="https://scixplorer.org/abs/2019ApJ...887L..26B/abstract">Bogdanov et al. 2019</a>, Appendix B.5).</p>
+<p>In this section, PJ12, B12, GB06, JP10 and C13 refer to
+<a class="reference external" href="https://scixplorer.org/abs/2012ApJ...745....1P/abstract">Psaltis &amp; Johannsen (2012)</a>, <a class="reference external" href="https://scixplorer.org/abs/2012ApJ...753..175B/abstract">Bauböck et al. (2012)</a>,
+<a class="reference external" href="https://scixplorer.org/abs/2006CQGra..23.4167G/abstract">Glampedakis &amp; Babak (2006)</a>,
+<a class="reference external" href="https://scixplorer.org/abs/2010ApJ...718..446J/abstract">Johannsen &amp; Psaltis (2010)</a> and
+<a class="reference external" href="https://scixplorer.org/abs/2013ApJ...777...13C/abstract">Chan, Psaltis &amp; Özel (2013)</a>.</p>
+<section id="the-quasi-kerr-metric">
+<h3><a class="toc-backref" href="#id12" role="doc-backlink">The quasi-Kerr metric</a><a class="headerlink" href="#the-quasi-kerr-metric" title="Link to this heading"></a></h3>
+<p>The quasi-Kerr metric of <a class="reference external" href="https://scixplorer.org/abs/2006CQGra..23.4167G/abstract">GB06</a> is the Kerr metric in Boyer–Lindquist
+coordinates <span class="math notranslate nohighlight">\((t, r, \theta, \phi)\)</span> plus a correction that changes the
+quadrupole moment,</p>
+<div class="math notranslate nohighlight">
+\[g^{\mu\nu} = g_{\rm K}^{\mu\nu} + \kappa\, h^{\mu\nu}\]</div>
+<p>(<a class="reference external" href="https://scixplorer.org/abs/2006CQGra..23.4167G/abstract">GB06</a>, Eqs. 2.13–2.16; <a class="reference external" href="https://scixplorer.org/abs/2012ApJ...745....1P/abstract">PJ12</a>, Eqs. 1–5; <a class="reference external" href="https://scixplorer.org/abs/2012ApJ...753..175B/abstract">B12</a>, Eqs. 2–6). Here
+<span class="math notranslate nohighlight">\(a = J/(Mc)\)</span> is the spin parameter, which sets the frame dragging, and
+<span class="math notranslate nohighlight">\(\kappa\)</span> is the dimensionless deviation of the quadrupole moment from
+that of a Kerr black hole with the same spin:</p>
+<div class="math notranslate nohighlight">
+\[Q = -M\left(a^2 + \kappa M^2\right)\]</div>
+<p>(<a class="reference external" href="https://scixplorer.org/abs/2012ApJ...745....1P/abstract">PJ12</a>, Eq. 6; <a class="reference external" href="https://scixplorer.org/abs/2006CQGra..23.4167G/abstract">GB06</a>, Eq. 2.3, where <span class="math notranslate nohighlight">\(\kappa\)</span> is called
+<span class="math notranslate nohighlight">\(\epsilon\)</span>). The correction <span class="math notranslate nohighlight">\(h^{\mu\nu}\)</span> has no
+<span class="math notranslate nohighlight">\(t\phi\)</span> component, so <span class="math notranslate nohighlight">\(\kappa\)</span> does not change the frame
+dragging. Its radial dependence enters through two functions
+<span class="math notranslate nohighlight">\(\mathcal{F}_1(r)\)</span> and <span class="math notranslate nohighlight">\(\mathcal{F}_2(r)\)</span> (<a class="reference external" href="https://scixplorer.org/abs/2006CQGra..23.4167G/abstract">GB06</a>,
+Eqs. A.9–A.10). The metric has unphysical pathologies close to the horizon
+(<a class="reference external" href="https://scixplorer.org/abs/2012ApJ...745....1P/abstract">PJ12</a>, Sect. 2), but these lie well inside any neutron star.</p>
+<p>X-PSI computes the spin from the <a class="reference external" href="https://scixplorer.org/abs/2014ApJ...791...78A/abstract">AM14</a> universal relation for the moment of
+inertia (<a class="reference external" href="https://scixplorer.org/abs/2014ApJ...791...78A/abstract">AM14</a>, Eqs. 13–15), via <a class="reference internal" href="spacetime.html#xpsi.Spacetime.Spacetime.a" title="xpsi.Spacetime.Spacetime.a"><code class="xref py py-attr docutils literal notranslate"><span class="pre">a</span></code></a>. It computes
+<span class="math notranslate nohighlight">\(\kappa\)</span> from the <a class="reference external" href="https://scixplorer.org/abs/2014ApJ...791...78A/abstract">AM14</a> quadrupole relations (<a class="reference external" href="https://scixplorer.org/abs/2014ApJ...791...78A/abstract">AM14</a>,
+Eqs. 17–19), via <a class="reference internal" href="spacetime.html#xpsi.Spacetime.Spacetime.q" title="xpsi.Spacetime.Spacetime.q"><code class="xref py py-attr docutils literal notranslate"><span class="pre">q</span></code></a>. Note that
+<a class="reference internal" href="spacetime.html#xpsi.Spacetime.Spacetime.q" title="xpsi.Spacetime.Spacetime.q"><code class="xref py py-attr docutils literal notranslate"><span class="pre">q</span></code></a> is this deviation <span class="math notranslate nohighlight">\(\kappa\)</span>, not the
+quadrupole moment itself, and that it uses the coordinate-invariant
+quadrupole with the sign of the <span class="math notranslate nohighlight">\(\beta\)</span> term corrected relative to the
+printed <a class="reference external" href="https://scixplorer.org/abs/2014ApJ...791...78A/abstract">AM14</a>, Eq. 18. The docstring of <a class="reference internal" href="spacetime.html#xpsi.Spacetime.Spacetime.q" title="xpsi.Spacetime.Spacetime.q"><code class="xref py py-attr docutils literal notranslate"><span class="pre">q</span></code></a>
+gives the derivation and the conventions of the different papers. Because
+imaging needs these spin and quadrupole relations,
+<code class="xref py py-meth docutils literal notranslate"><span class="pre">image()</span></code> is currently only
+available with <code class="docutils literal notranslate"><span class="pre">Star(name='universal')</span></code>.</p>
+</section>
+<section id="image-plane-and-initial-conditions">
+<h3><a class="toc-backref" href="#id13" role="doc-backlink">Image plane and initial conditions</a><a class="headerlink" href="#image-plane-and-initial-conditions" title="Link to this heading"></a></h3>
+<p>The image plane lies at a distance <span class="math notranslate nohighlight">\(d\)</span> from the star, perpendicular to
+the line of sight at inclination <span class="math notranslate nohighlight">\(i\)</span>, and centred on <span class="math notranslate nohighlight">\(\phi = 0\)</span>
+(<a class="reference external" href="https://scixplorer.org/abs/2010ApJ...718..446J/abstract">JP10</a>, Fig. 1; <a class="reference external" href="https://scixplorer.org/abs/2012ApJ...745....1P/abstract">PJ12</a>, Fig. 1). A pixel at image-plane coordinates
+<span class="math notranslate nohighlight">\((X, Y)\)</span>, which are impact parameters, starts at the position given by
+<a class="reference external" href="https://scixplorer.org/abs/2012ApJ...745....1P/abstract">PJ12</a>, Eqs. 15–17, with a wavevector perpendicular to the image plane
+(<a class="reference external" href="https://scixplorer.org/abs/2012ApJ...745....1P/abstract">PJ12</a>, Eqs. 18–20; <a class="reference external" href="https://scixplorer.org/abs/2010ApJ...718..446J/abstract">JP10</a>, Eqs. A1–A4). The time component follows from
+the null condition (<a class="reference external" href="https://scixplorer.org/abs/2012ApJ...745....1P/abstract">PJ12</a>, Eq. 13), and the photon’s conserved impact
+parameter <span class="math notranslate nohighlight">\(b = L/E\)</span> is computed at the same time. X-PSI places the
+image plane at <span class="math notranslate nohighlight">\(d = 10^4\,b_{\rm max}\)</span>, where
+<span class="math notranslate nohighlight">\(b_{\rm max} = R_{\rm eq}/(1 - 2GM/R_{\rm eq}c^2)^{1/2}\)</span> is the
+apparent radius of a non-rotating star. Because <span class="math notranslate nohighlight">\(d/r \to 1\)</span> there, the
+initial conditions are computed in extended precision, as <a class="reference external" href="https://scixplorer.org/abs/2012ApJ...745....1P/abstract">PJ12</a> (below
+Eq. 20) advise.</p>
+<p>The extent of the image is found first, by bisecting along two lines through
+the image plane for the edges of the star, with a 0.5% margin. The pixels are
+then laid out on an elliptical polar grid that covers it: <span class="math notranslate nohighlight">\(N\)</span> rings of
+<span class="math notranslate nohighlight">\(N\)</span> pixels each, plus a central pixel, where <span class="math notranslate nohighlight">\(N\)</span> is
+<code class="docutils literal notranslate"><span class="pre">sqrt_num_rays</span></code>. Ring <span class="math notranslate nohighlight">\(j\)</span> lies at a fractional radius
+<span class="math notranslate nohighlight">\((j/N)^p\)</span>, with <span class="math notranslate nohighlight">\(p\)</span> set by
+<code class="docutils literal notranslate"><span class="pre">image_plane_radial_increment_power</span></code>. The default <span class="math notranslate nohighlight">\(p = 1/2\)</span> gives
+rings that enclose equal areas.</p>
+</section>
+<section id="integrating-the-rays">
+<h3><a class="toc-backref" href="#id14" role="doc-backlink">Integrating the rays</a><a class="headerlink" href="#integrating-the-rays" title="Link to this heading"></a></h3>
+<p>Each ray is integrated backwards with the state vector
+<span class="math notranslate nohighlight">\((t, \phi, r, {\rm d}r/{\rm d}\lambda, \theta,
+{\rm d}\theta/{\rm d}\lambda)\)</span>. The equations for <span class="math notranslate nohighlight">\(t\)</span> and <span class="math notranslate nohighlight">\(\phi\)</span>
+are first order, from the conserved energy and angular momentum (<a class="reference external" href="https://scixplorer.org/abs/2012ApJ...745....1P/abstract">PJ12</a>,
+Eqs. 7–10). The equations for <span class="math notranslate nohighlight">\(r\)</span> and <span class="math notranslate nohighlight">\(\theta\)</span> are the
+second-order geodesic equations (<a class="reference external" href="https://scixplorer.org/abs/2012ApJ...745....1P/abstract">PJ12</a>, Eqs. 11–12). X-PSI uses an
+adaptive embedded Runge–Kutta–Cash–Karp (4, 5) stepper from the GNU
+Scientific Library, with tolerances set by <code class="docutils literal notranslate"><span class="pre">epsabs_ray</span></code> and
+<code class="docutils literal notranslate"><span class="pre">epsrel_ray</span></code>, where <a class="reference external" href="https://scixplorer.org/abs/2012ApJ...745....1P/abstract">PJ12</a> used a fixed-order scheme with their own step
+rule. After each step, the null condition is monitored as in <a class="reference external" href="https://scixplorer.org/abs/2012ApJ...745....1P/abstract">PJ12</a>
+(Eqs. 13–14), and a step that drifts from it is redone with a smaller step
+size.</p>
+<p>Rays that pass close to the spin axis need special care, because the
+<span class="math notranslate nohighlight">\(\phi\)</span> equation diverges there. When a ray crosses the axis,
+<span class="math notranslate nohighlight">\(\theta\)</span> is reflected back into <span class="math notranslate nohighlight">\([0, \pi]\)</span> and <span class="math notranslate nohighlight">\(\phi\)</span> is
+shifted by <span class="math notranslate nohighlight">\(\pi\)</span> (<a class="reference external" href="https://scixplorer.org/abs/2013ApJ...777...13C/abstract">C13</a>, Eq. 3). If the adaptive stepper cannot take
+a step near the axis, a single forward-Euler step carries the ray across it,
+following <a class="reference external" href="https://scixplorer.org/abs/2013ApJ...777...13C/abstract">C13</a> (Sect. 2). A ray that misses the star, runs out of steps,
+or cannot be carried across the axis is flagged and contributes no flux.</p>
+</section>
+<section id="the-stellar-surface">
+<h3><a class="toc-backref" href="#id15" role="doc-backlink">The stellar surface</a><a class="headerlink" href="#the-stellar-surface" title="Link to this heading"></a></h3>
+<p>The surface has the same oblate shape as in OS+D,
+<span class="math notranslate nohighlight">\(R(\theta)/R_{\rm eq} = 1 + \epsilon\,o_2(\zeta)\cos^2\theta\)</span>
+(<a class="reference external" href="https://scixplorer.org/abs/2014ApJ...791...78A/abstract">AM14</a>, Eqs. 20–21). In the ray tracer it is imposed in spherical
+coordinates <span class="math notranslate nohighlight">\((r_{\rm sph}, \theta_{\rm sph})\)</span> built from the
+Boyer–Lindquist coordinates,</p>
+<div class="math notranslate nohighlight">
+\[r_{\rm sph} = \left(r^2 + a^2\sin^2\theta\right)^{1/2},
+\qquad
+r_{\rm sph}\cos\theta_{\rm sph} = r\cos\theta.\]</div>
+<p><a class="reference external" href="https://scixplorer.org/abs/2014ApJ...791...78A/abstract">AM14</a> fit their shape in a different radial coordinate, so this is an
+approximation. The scale of the surface in <span class="math notranslate nohighlight">\(r_{\rm sph}\)</span> is chosen so
+that the circumferential equatorial radius equals <span class="math notranslate nohighlight">\(R_{\rm eq}\)</span>
+exactly; away from the equator the shape matches <a class="reference external" href="https://scixplorer.org/abs/2014ApJ...791...78A/abstract">AM14</a> only
+approximately. The point where a ray meets the surface is found as in
+<a class="reference external" href="https://scixplorer.org/abs/2012ApJ...753..175B/abstract">B12</a> (Sect. 3): when a step ends inside the star, the ray is interpolated
+linearly between the last two steps and the crossing is found by bisection.</p>
+</section>
+<section id="redshift-emission-angle-and-time-delays">
+<h3><a class="toc-backref" href="#id16" role="doc-backlink">Redshift, emission angle and time delays</a><a class="headerlink" href="#redshift-emission-angle-and-time-delays" title="Link to this heading"></a></h3>
+<p>The surface rotates rigidly with angular velocity <span class="math notranslate nohighlight">\(\Omega\)</span>, with
+4-velocity <span class="math notranslate nohighlight">\(u^\mu \propto (1, 0, 0, \Omega)\)</span>. The redshift of a photon
+with impact parameter <span class="math notranslate nohighlight">\(b\)</span> is</p>
+<div class="math notranslate nohighlight">
+\[1 + z = \frac{1 - b\,\Omega/c}
+    {\left(-g_{tt} - 2g_{t\phi}\,\Omega/c - g_{\phi\phi}\,\Omega^2/c^2\right)^{1/2}}\]</div>
+<p>(<a class="reference external" href="https://scixplorer.org/abs/2007ApJ...654..458C/abstract">Cadeau et al. 2007</a>, Eq. 16, written for this metric; <a class="reference external" href="https://scixplorer.org/abs/2012ApJ...745....1P/abstract">PJ12</a>,
+Eq. 24). This one factor contains the gravitational redshift, the Doppler
+shift and the effect of frame dragging. The emission angle
+<span class="math notranslate nohighlight">\(\sigma_{\rm em}\)</span> is measured from the surface normal in the frame
+comoving with the surface (<a class="reference external" href="https://scixplorer.org/abs/2007ApJ...654..458C/abstract">Cadeau et al. 2007</a>, Eqs. 18–20;
+<a class="reference external" href="https://scixplorer.org/abs/2012ApJ...753..175B/abstract">B12</a>, Eq. 13). Because the photon is projected directly into the comoving
+frame, aberration is included automatically and is not applied as a separate
+step as in OS+D.</p>
+<p>The coordinate travel time of each ray is measured relative to that of the
+central ray. For a non-rotating, spherical star, the exact travel time of a
+radial ray from the equator is used instead. The difference, multiplied by
+the angular frequency of the emission pattern
+(<span class="math notranslate nohighlight">\(2\pi\)</span> times the <code class="docutils literal notranslate"><span class="pre">mode_frequency</span></code>), gives a phase lag: a pixel at
+observed phase <span class="math notranslate nohighlight">\(\phi_{\rm obs}\)</span> shows the surface as it was at
+rotational phase <span class="math notranslate nohighlight">\(\phi_{\rm obs}\)</span> minus that lag.</p>
+</section>
+<section id="flux-and-sky-maps">
+<h3><a class="toc-backref" href="#id17" role="doc-backlink">Flux and sky maps</a><a class="headerlink" href="#flux-and-sky-maps" title="Link to this heading"></a></h3>
+<p>For each pixel that hits the star, the observed specific intensity is</p>
+<div class="math notranslate nohighlight">
+\[I_{\rm obs}(E) = \frac{I\bigl(E(1 + z), \cos\sigma_{\rm em}\bigr)}{(1 + z)^3},\]</div>
+<p>from the invariance of <span class="math notranslate nohighlight">\(I/E^3\)</span>, where <span class="math notranslate nohighlight">\(I\)</span> is the comoving
+intensity of the atmosphere model at the emission phase. The flux is the sum
+of <span class="math notranslate nohighlight">\(I_{\rm obs}\)</span> over pixels, each weighted by its solid angle, which
+is its image-plane area divided by the square of the distance (<a class="reference external" href="https://scixplorer.org/abs/2012ApJ...745....1P/abstract">PJ12</a>,
+Eq. 25). Because the solid angle is measured directly on the observer’s sky,
+the comoving-area factor <span class="math notranslate nohighlight">\(\gamma\)</span> and arrival-time binning of OS+D do
+not arise here. When intensities are cached, the per-pixel values form the
+sky maps that <code class="xref py py-class docutils literal notranslate"><span class="pre">PhotospherePlotter</span></code> plots and
+animates.</p>
+</section>
+<section id="accuracy-and-limitations">
+<h3><a class="toc-backref" href="#id18" role="doc-backlink">Accuracy and limitations</a><a class="headerlink" href="#accuracy-and-limitations" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p><strong>Limb.</strong> A pixel counts with its full area if its central ray hits the
+star, so the limb is resolved only to the ring spacing. With the default
+grid (<code class="docutils literal notranslate"><span class="pre">sqrt_num_rays</span> <span class="pre">=</span> <span class="pre">100</span></code>, <span class="math notranslate nohighlight">\(p = 1/2\)</span>), a uniformly bright disc
+comes out about 0.5% too bright. The error decreases with finer grids.</p></li>
+<li><p><strong>Small hot regions</strong> can be missed entirely if the grid is too coarse to
+resolve them; the flux at that phase is then zero.</p></li>
+<li><p><strong>Surface shape.</strong> The shape matches <a class="reference external" href="https://scixplorer.org/abs/2014ApJ...791...78A/abstract">AM14</a> exactly only at the equator
+(see above).</p></li>
+<li><p><strong>Tests.</strong> <code class="docutils literal notranslate"><span class="pre">xpsi/tests/test_pixelmesh.py</span></code> checks that the imaged flux of a
+uniformly emitting, almost non-rotating star matches the analytic
+Schwarzschild result to within the limb error, that the flux equals the sum
+of the cached sky-map intensities, and that imaging a 600 Hz star with the
+<a class="reference external" href="https://scixplorer.org/abs/2014ApJ...791...78A/abstract">AM14</a> quadrupole completes.</p></li>
+</ul>
+</section>
+<section id="where-the-imaging-is-implemented">
+<h3><a class="toc-backref" href="#id19" role="doc-backlink">Where the imaging is implemented</a><a class="headerlink" href="#where-the-imaging-is-implemented" title="Link to this heading"></a></h3>
+<p>All files are in <code class="docutils literal notranslate"><span class="pre">xpsi/pixelmesh/</span></code> unless stated otherwise.</p>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 35.0%" />
+<col style="width: 30.0%" />
+<col style="width: 35.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Step</p></th>
+<th class="head"><p>Reference</p></th>
+<th class="head"><p>Code</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Spin <span class="math notranslate nohighlight">\(a\)</span> and quadrupole deviation <span class="math notranslate nohighlight">\(\kappa\)</span></p></td>
+<td><p><a class="reference external" href="https://scixplorer.org/abs/2014ApJ...791...78A/abstract">AM14</a> Eqs. 13–19</p></td>
+<td><p><a class="reference internal" href="spacetime.html#xpsi.Spacetime.Spacetime.a" title="xpsi.Spacetime.Spacetime.a"><code class="xref py py-attr docutils literal notranslate"><span class="pre">a</span></code></a>, <a class="reference internal" href="spacetime.html#xpsi.Spacetime.Spacetime.q" title="xpsi.Spacetime.Spacetime.q"><code class="xref py py-attr docutils literal notranslate"><span class="pre">q</span></code></a></p></td>
+</tr>
+<tr class="row-odd"><td><p>Quasi-Kerr metric, <span class="math notranslate nohighlight">\(\mathcal{F}_1\)</span>, <span class="math notranslate nohighlight">\(\mathcal{F}_2\)</span></p></td>
+<td><p><a class="reference external" href="https://scixplorer.org/abs/2006CQGra..23.4167G/abstract">GB06</a> Eqs. 2.13–2.16, A.9–A.10; <a class="reference external" href="https://scixplorer.org/abs/2012ApJ...745....1P/abstract">PJ12</a> Eqs. 1–6</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">METRIC_qK.pyx</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>Image plane and initial conditions</p></td>
+<td><p><a class="reference external" href="https://scixplorer.org/abs/2012ApJ...745....1P/abstract">PJ12</a> Eqs. 13–20; <a class="reference external" href="https://scixplorer.org/abs/2010ApJ...718..446J/abstract">JP10</a> Eqs. A1–A4</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">BOUNDARY_CONDITIONS.pyx</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>Equations of motion, Christoffel symbols</p></td>
+<td><p><a class="reference external" href="https://scixplorer.org/abs/2012ApJ...745....1P/abstract">PJ12</a> Eqs. 7–12</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">RODES_qK.pyx</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>Ray integration, null check, polar axis</p></td>
+<td><p><a class="reference external" href="https://scixplorer.org/abs/2012ApJ...745....1P/abstract">PJ12</a> Eqs. 13–14; <a class="reference external" href="https://scixplorer.org/abs/2013ApJ...777...13C/abstract">C13</a> Sect. 2, Eq. 3</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">RK_IP2S_tracer.pyx</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>Extent of the image</p></td>
+<td><p>—</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">get_IP_radius.pyx</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>Surface shape, intersection, redshift, emission angle</p></td>
+<td><p><a class="reference external" href="https://scixplorer.org/abs/2014ApJ...791...78A/abstract">AM14</a> Eqs. 20–21; <a class="reference external" href="https://scixplorer.org/abs/2012ApJ...753..175B/abstract">B12</a> Sect. 3, Eq. 13; <a class="reference external" href="https://scixplorer.org/abs/2007ApJ...654..458C/abstract">C07</a> Eqs. 16, 18–20;
+<a class="reference external" href="https://scixplorer.org/abs/2012ApJ...745....1P/abstract">PJ12</a> Eq. 24</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">surfaceBisection.pyx</span></code>, <code class="docutils literal notranslate"><span class="pre">coordinateTransformation.pyx</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>Pixel grid, all rays, time delays</p></td>
+<td><p>—</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">globalRayMap.pyx</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>Intensities, flux, sky-map cache</p></td>
+<td><p><a class="reference external" href="https://scixplorer.org/abs/2012ApJ...745....1P/abstract">PJ12</a> Eq. 25</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">integrator.pyx</span></code>;
+<code class="xref py py-meth docutils literal notranslate"><span class="pre">image()</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="references">
+<span id="spacetime-models-references"></span><h2><a class="toc-backref" href="#id20" role="doc-backlink">References</a><a class="headerlink" href="#references" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p><a class="reference external" href="https://scixplorer.org/abs/2014ApJ...791...78A/abstract">AlGendy, M., &amp; Morsink, S. M. 2014, ApJ, 791, 78</a></p></li>
+<li><p><a class="reference external" href="https://scixplorer.org/abs/2012ApJ...753..175B/abstract">Bauböck, M., Psaltis, D., Özel, F., &amp; Johannsen, T. 2012, ApJ, 753, 175</a></p></li>
+<li><p><a class="reference external" href="https://scixplorer.org/abs/2019ApJ...887L..26B/abstract">Bogdanov, S., Lamb, F. K., Mahmoodifar, S., et al. 2019, ApJL, 887, L26</a></p></li>
+<li><p><a class="reference external" href="https://scixplorer.org/abs/2007ApJ...654..458C/abstract">Cadeau, C., Morsink, S. M., Leahy, D., &amp; Campbell, S. S. 2007, ApJ, 654, 458</a></p></li>
+<li><p><a class="reference external" href="https://scixplorer.org/abs/2013ApJ...777...13C/abstract">Chan, C.-K., Psaltis, D., &amp; Özel, F. 2013, ApJ, 777, 13</a></p></li>
+<li><p><a class="reference external" href="https://scixplorer.org/abs/2006CQGra..23.4167G/abstract">Glampedakis, K., &amp; Babak, S. 2006, CQGra, 23, 4167</a></p></li>
+<li><p><a class="reference external" href="https://scixplorer.org/abs/2010ApJ...718..446J/abstract">Johannsen, T., &amp; Psaltis, D. 2010, ApJ, 718, 446</a></p></li>
+<li><p><a class="reference external" href="https://scixplorer.org/abs/2018ApJ...854..187L/abstract">Lo, K. H., Miller, M. C., Bhattacharyya, S., &amp; Lamb, F. K. 2018, ApJ, 854, 187</a>
+(erratum to <a class="reference external" href="https://scixplorer.org/abs/2013ApJ...776...19L/abstract">Lo et al. 2013, ApJ, 776, 19</a>)</p></li>
+<li><p><a class="reference external" href="https://scixplorer.org/abs/arXiv:2609.00172/abstract">Mauviard, L., Guillot, S., Suleiman, L., Kini, Y., et al. 2026, arXiv:2609.00172</a></p></li>
+<li><p><a class="reference external" href="https://scixplorer.org/abs/1998ApJ...499L..37M/abstract">Miller, M. C., &amp; Lamb, F. K. 1998, ApJL, 499, L37</a></p></li>
+<li><p><a class="reference external" href="https://scixplorer.org/abs/2007ApJ...663.1244M/abstract">Morsink, S. M., Leahy, D. A., Cadeau, C., &amp; Braga, J. 2007, ApJ, 663, 1244</a></p></li>
+<li><p><a class="reference external" href="https://scixplorer.org/abs/2018A%26A...615A..50N/abstract">Nättilä, J., &amp; Pihajoki, P. 2018, A&amp;A, 615, A50</a></p></li>
+<li><p><a class="reference external" href="https://scixplorer.org/abs/2003MNRAS.343.1301P/abstract">Poutanen, J., &amp; Gierliński, M. 2003, MNRAS, 343, 1301</a></p></li>
+<li><p><a class="reference external" href="https://scixplorer.org/abs/2012ApJ...745....1P/abstract">Psaltis, D., &amp; Johannsen, T. 2012, ApJ, 745, 1</a></p></li>
+<li><p><a class="reference external" href="https://scixplorer.org/abs/2019ApJ...887L..21R/abstract">Riley, T. E., Watts, A. L., Bogdanov, S., et al. 2019, ApJL, 887, L21</a></p></li>
+<li><p><a class="reference external" href="https://scixplorer.org/abs/2018A%26A...618A.161S/abstract">Salmi, T., Nättilä, J., &amp; Poutanen, J. 2018, A&amp;A, 618, A161</a></p></li>
+</ul>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="overview.html" class="btn btn-neutral float-left" title="Overview" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="FAQ.html" class="btn btn-neutral float-right" title="FAQs and common problems" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2019-2026 the X-PSI Core Team.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>
