@@ -5,6 +5,9 @@ PostProcessing
 
 .. automodule:: xpsi.PostProcessing
 
+For sky maps and movies of a run's best-fit (or any) parameter vector, see
+:func:`~xpsi.PhotospherePlotter.image_best_fit`.
+
 .. autosummary::
 
     xpsi.PostProcessing.Runs
