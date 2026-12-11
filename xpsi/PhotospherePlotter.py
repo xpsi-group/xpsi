@@ -2046,7 +2046,8 @@ class PhotospherePlotter( Photosphere ):
             if summaries:
                 _draw_summaries(pp_ax, spec_ax, flux, energies, phases,
                                 curve_idx, i, time_is_space, line_colors, st,
-                                energy_annotation_format)
+                                energy_annotation_format,
+                                phase_integrated=phase_integrated)
 
             fig.savefig(file_root + '_%i.png' % i, dpi=dpi,
                         facecolor=fig.get_facecolor(), transparent=transparent)
@@ -2814,13 +2815,16 @@ def _style_summary_axes(ax, st):
 
 
 def _draw_summaries(pp_ax, spec_ax, flux, energies, phases, curve_idx, i,
-                    time_is_space, colors, st, energy_format):
+                    time_is_space, colors, st, energy_format,
+                    phase_integrated=False):
     """ Pulse profile(s) and spectrum beside a styled sky-map frame.
 
     ``flux`` is the photon specific flux [energy, phase] (before interstellar
     absorption and instrument response). Not ``time_is_space``: pulse profiles
     at the energies ``curve_idx`` with a marker at the frame's phase ``i``, and
     the spectrum at that phase (solid) with the phase average (dashed).
+    If ``phase_integrated`` (a phase-averaged frame), the whole pulse
+    profiles without a marker and only the phase-averaged spectrum.
     ``time_is_space``: the pulse profile at the frame's energy and the
     phase-averaged spectrum with a marker at that energy.
     """
@@ -2839,15 +2843,23 @@ def _draw_summaries(pp_ax, spec_ax, flux, energies, phases, curve_idx, i,
         for j, e in enumerate(curve_idx):
             c = colors[j % len(colors)]
             prof = flux[e] / _np.max(flux[e])
-            pp_ax.plot(cyc, prof, color=c, lw=1.0, alpha=0.35)
-            pp_ax.plot(cyc[:i + 1], prof[:i + 1], color=c, lw=1.6,
-                       label=energy_format % energies[e])
-            pp_ax.plot(cyc[i], prof[i], 'o', color=c, ms=5)
+            if phase_integrated:
+                pp_ax.plot(cyc, prof, color=c, lw=1.6,
+                           label=energy_format % energies[e])
+            else:
+                pp_ax.plot(cyc, prof, color=c, lw=1.0, alpha=0.35)
+                pp_ax.plot(cyc[:i + 1], prof[:i + 1], color=c, lw=1.6,
+                           label=energy_format % energies[e])
+                pp_ax.plot(cyc[i], prof[i], 'o', color=c, ms=5)
             spec_ax.axvline(energies[e], color=c, lw=1.0, alpha=0.8)
-        spec_ax.plot(energies, flux[:, i], color=st['text'], lw=1.4,
-                     label='This phase')
-        spec_ax.plot(energies, mean_spectrum, color=st['text'], lw=1.0,
-                     ls='--', alpha=0.6, label='Phase average')
+        if phase_integrated:
+            spec_ax.plot(energies, mean_spectrum, color=st['text'], lw=1.4,
+                         label='Phase average')
+        else:
+            spec_ax.plot(energies, flux[:, i], color=st['text'], lw=1.4,
+                         label='This phase')
+            spec_ax.plot(energies, mean_spectrum, color=st['text'], lw=1.0,
+                         ls='--', alpha=0.6, label='Phase average')
     else:
         e = i
         prof = flux[e] / _np.max(flux[e])
