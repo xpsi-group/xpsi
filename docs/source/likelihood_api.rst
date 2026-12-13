@@ -13,7 +13,7 @@ Likelihood API
    star
    spacetime
    photosphere
-   photosphere_plotter
+   photosphereplotter
    hotregion
    hotregions
    elsewhere

@@ -1,6 +1,6 @@
 .. module:: xpsi.PhotospherePlotter
 
-.. _photosphere_plotter:
+.. _photosphereplotter:
 
 PhotospherePlotter
 ==================
