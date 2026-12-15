@@ -1,0 +1,1 @@
+Calling ``effective_gravity`` without the new ``obl_surfgrav_ind`` argument, as in ``CustomPrior`` modules written for earlier X-PSI versions, no longer raises a ``TypeError``; the universal relation (``obl_surfgrav_ind=0``) is used, as before.
