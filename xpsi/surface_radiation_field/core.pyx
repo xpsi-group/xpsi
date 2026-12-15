@@ -77,6 +77,8 @@ surface radiation field models.
 
 from cython.parallel cimport *
 
+import warnings
+
 import numpy as np
 cimport numpy as np
 
@@ -528,7 +530,7 @@ def effective_gravity(double[::1] cos_colatitude,
                       double[::1] R_eq,
                       double[::1] zeta,
                       double[::1] epsilon,
-                      int obl_surfgrav_ind):
+                      obl_surfgrav_ind=None):
     """Approximate the local effective surface gravity of a neutron star.
 
     The surface gravity is computed using the selected prescription,
@@ -565,12 +567,27 @@ def effective_gravity(double[::1] cos_colatitude,
             5: PSR J1231-1411
             7: PSR J1614-2230
             2, 3, 4, 6: reserved (not implemented yet)
-        See :attr:`~xpsi.Spacetime.Spacetime.obl_surfgrav_ind`.
+        See :attr:`~xpsi.Spacetime.Spacetime.obl_surfgrav_ind`. Pass the
+        index of the star being modelled, normally ``spacetime.obl_surfgrav_ind``.
+        If omitted, index 0 (the universal relation) is used with a
+        ``FutureWarning``, for backward compatibility; the argument
+        will become required in a future release.
     :returns:
         A 1D :class:`numpy.ndarray` of the logarithms (base 10) of the
         effective gravities in units of cm/s^2.
 
     """
+
+    if obl_surfgrav_ind is None:
+        warnings.warn('effective_gravity() was called without obl_surfgrav_ind; '
+                      'using obl_surfgrav_ind = 0 (the universal relation of '
+                      'AlGendy & Morsink 2014). Pass the index of the star, '
+                      'normally spacetime.obl_surfgrav_ind; the '
+                      'argument will become required in a future release.',
+                      FutureWarning, stacklevel=2)
+        obl_surfgrav_ind = 0
+
+    cdef int ind = obl_surfgrav_ind
 
     cdef double[::1] gravity = np.zeros(cos_colatitude.shape[0],
                                         dtype=np.double)
@@ -582,6 +599,6 @@ def effective_gravity(double[::1] cos_colatitude,
                                       R_eq[i],
                                       zeta[i],
                                       epsilon[i],
-                                      obl_surfgrav_ind)
+                                      ind)
 
     return np.asarray(gravity, dtype = np.double, order = 'C')
