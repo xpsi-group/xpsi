@@ -1,0 +1,1 @@
+Fixed ``compute_expected_counts``, which since v3.3.0 clipped the total expected count rate to non-negative values even when ``allow_negative`` was set, so model Stokes Q and U could not be negative in Gaussian likelihood fits. The clipping is now skipped if any component allows negative values.
