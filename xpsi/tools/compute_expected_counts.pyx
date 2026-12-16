@@ -191,7 +191,11 @@ cdef void compute_expected_star_count_rate_single_channel(double[::1] phases,
         else:
             STAR[0] = pulse[channel,0] 
 
-    # Safety to clip negative values to 0
+    # Safety to clip negative values to 0, unless a component may be negative
+    # (e.g. Stokes Q and U)
+    for p in range(num_components):
+        if allow_negative[p] == 1:
+            return
     for j in range(<size_t> (phases.shape[0] - 1)): # interpolant safety procedure
         if STAR[j] < 0.0:
             STAR[j] = 0.0

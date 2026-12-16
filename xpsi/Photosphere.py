@@ -598,12 +598,16 @@ class Photosphere(ParameterSubspace):
                         self._signalU = (self._signalU,)
                     #Rotate the Stokes parameters based on position of the spin axis:
                     chi_rad = self["spin_axis_position_angle"]
+                    cos2chi = _np.cos(2.0*chi_rad)
+                    sin2chi = _np.sin(2.0*chi_rad)
                     tempQ = [list(x) for x in self._signalQ]
                     tempU = [list(x) for x in self._signalU]
                     for ih in range(0,len(self._signalQ)):
                         for ic in range(0,len(self._signalQ[ih][:])):
-                            tempQ[ih][ic] = _np.cos(2.0*chi_rad) * tempQ[ih][ic] - _np.sin(2.0*chi_rad) * tempU[ih][ic]
-                            tempU[ih][ic] = _np.sin(2.0*chi_rad) * tempQ[ih][ic] + _np.cos(2.0*chi_rad) * tempU[ih][ic]
+                            Q = tempQ[ih][ic]
+                            U = tempU[ih][ic]
+                            tempQ[ih][ic] = cos2chi * Q - sin2chi * U
+                            tempU[ih][ic] = sin2chi * Q + cos2chi * U
                     self._signalQ = tuple(map(tuple, tempQ))
                     self._signalU = tuple(map(tuple, tempU))
                 else:
