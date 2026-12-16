@@ -1,0 +1,1 @@
+Bug fix in synthesise.pyx (initialisation of variables at 0.0)
