@@ -2984,9 +2984,11 @@ def hot_region_global_variables(photosphere):
 
     .. note::
 
-        Where the two hot regions overlap, the image-plane code uses the
-        secondary's temperature, whereas the ordinary pulse calculation adds
-        the signals of the two regions.
+        The prior of a model normally keeps the two hot regions apart. If they
+        do overlap (for example, for a parameter vector chosen by hand), the
+        image-plane code uses the secondary's temperature where they overlap,
+        whereas the ordinary pulse calculation adds the signals of the two
+        regions.
 
         Emission from ``elsewhere`` (the rest of the surface) is not part of
         this module and is not imaged.
