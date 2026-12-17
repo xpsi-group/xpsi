@@ -267,7 +267,7 @@ class PhotospherePlotter( Photosphere ):
               sky_map_kwargs = None,
               animate_sky_maps = False,
               free_memory = True,
-              atm_ext="BB",
+              atm_ext=None,
               animate_kwargs = None,
               cos_inclination = None,
               deactivate_verbosity = False,
@@ -467,6 +467,10 @@ class PhotospherePlotter( Photosphere ):
             "user": A user-provided extension which can be set up by replacing the contents of
             the file hot_user.pyx (and elsewhere_user.pyx if needed) and re-installing X-PSI
             (if not changed, "user" is the same as "BB").
+            If ``None`` (default), the atmosphere of the hot regions is used.
+            A value that differs from the hot regions' atmosphere raises
+            :class:`ValueError`, so that the images and the ordinary pulse
+            calculation use the same atmosphere.
 
         :param dict animate_kwargs:
             Dictionary of keyword arguments passed to
@@ -485,6 +489,7 @@ class PhotospherePlotter( Photosphere ):
             raise TypeError('image() got unexpected keyword argument(s): %s.'
                             % ', '.join(unknown))
 
+        atm_ext = _image_plane_atm_ext(self.photosphere, atm_ext)
         if atm_ext=="BB":
             atmosphere_extension = 1
         elif atm_ext=="Num4D":
@@ -2468,7 +2473,7 @@ def image_best_fit(likelihood, samples_path=None, point='maxL',
 
     :param str atm_ext:
         Atmosphere extension for imaging (``'BB'``, ``'Num4D'``, ``'user'``);
-        by default that of the model's (first) hot region. A numerical
+        by default that of the model's hot regions. A numerical
         atmosphere must already be loaded in the photosphere (as in the
         model script).
 
@@ -2560,16 +2565,7 @@ def image_best_fit(likelihood, samples_path=None, point='maxL',
 
     # ---- the photosphere and its atmosphere
     photosphere = likelihood.star.photospheres[0]
-    if atm_ext is None:
-        atm_ext = 'BB'
-        hot = photosphere.hot
-        if hot is not None:
-            code = list(hot.objects)[0]._atm_ext
-            atm_ext = {1: 'BB', 2: 'Num4D', 5: 'user'}.get(code)
-            if atm_ext is None:
-                raise ValueError('The hot regions use an atmosphere that the '
-                                 'image-plane code does not support; pass '
-                                 'atm_ext explicitly.')
+    atm_ext = _image_plane_atm_ext(photosphere, atm_ext)
 
     if energies is None:
         energies = _np.logspace(_np.log10(0.3), _np.log10(3.0), 20)
@@ -2689,6 +2685,41 @@ def image_best_fit(likelihood, samples_path=None, point='maxL',
             print('Wrote %s: %s' % (k, v))
     return dict(plotter=plotter, vector=vector, log_likelihood=log_likelihood,
                 files=files)
+
+
+def _image_plane_atm_ext(photosphere, atm_ext=None):
+    """ The atmosphere extension for imaging the hot regions.
+
+    :param photosphere: An instance of :class:`~.Photosphere.Photosphere`.
+    :param str atm_ext: ``"BB"``, ``"Num4D"``, ``"user"``, or ``None`` for
+        the atmosphere of the hot regions.
+
+    :returns: The extension, as a string.
+
+    :raises ValueError: If the hot regions use an atmosphere that the
+        image-plane code does not support, use different atmospheres, or use
+        another atmosphere than :obj:`atm_ext`.
+    """
+    names = {1: 'BB', 2: 'Num4D', 5: 'user'}
+    hot = getattr(photosphere, 'hot', None)
+    regions = [] if hot is None else list(getattr(hot, 'objects', [hot]))
+    codes = sorted({r.atm_ext for r in regions})
+    if not codes:
+        return 'BB' if atm_ext is None else atm_ext
+    if len(codes) > 1 or codes[0] not in names:
+        if atm_ext is None:
+            raise ValueError('The hot regions use an atmosphere that the '
+                             'image-plane code does not support, or different '
+                             'atmospheres; pass atm_ext explicitly.')
+        return atm_ext
+    hot_atm = names[codes[0]]
+    if atm_ext is None:
+        return hot_atm
+    if atm_ext != hot_atm:
+        raise ValueError('atm_ext="%s" differs from the atmosphere of the hot '
+                         'regions ("%s"). Leave atm_ext as None to use the hot '
+                         'regions\' atmosphere.' % (atm_ext, hot_atm))
+    return atm_ext
 
 
 def _read_best_fit(samples_path, point, num_params):

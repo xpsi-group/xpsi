@@ -119,3 +119,29 @@ def test_image_rejects_unknown_keywords(plotter):
     not silently ignored. """
     with pytest.raises(TypeError, match="plot_sky_maps"):
         plotter.image(reimage=False, plot_sky_maps=True)
+
+
+def _photosphere_with_atmospheres(*codes):
+    from types import SimpleNamespace
+    regions = [SimpleNamespace(atm_ext=c) for c in codes]
+    return SimpleNamespace(hot=SimpleNamespace(objects=regions))
+
+
+def test_image_plane_atm_ext_follows_the_hot_regions():
+    from xpsi.PhotospherePlotter import _image_plane_atm_ext
+    assert _image_plane_atm_ext(_photosphere_with_atmospheres(1, 1)) == 'BB'
+    assert _image_plane_atm_ext(_photosphere_with_atmospheres(2, 2)) == 'Num4D'
+    assert _image_plane_atm_ext(_photosphere_with_atmospheres(5)) == 'user'
+    assert _image_plane_atm_ext(_photosphere_with_atmospheres(2), 'Num4D') == 'Num4D'
+    with pytest.raises(ValueError, match="differs"):
+        _image_plane_atm_ext(_photosphere_with_atmospheres(2, 2), 'BB')
+    with pytest.raises(ValueError, match="pass atm_ext explicitly"):
+        _image_plane_atm_ext(_photosphere_with_atmospheres(1, 2))
+    assert _image_plane_atm_ext(_photosphere_with_atmospheres(1, 2), 'BB') == 'BB'
+
+
+def test_image_rejects_another_atmosphere_than_the_hot_regions(plotter):
+    with pytest.raises(ValueError, match="differs"):
+        plotter.image(reimage=True, energies=ENERGIES, phases=PHASES,
+                      sqrt_num_rays=20, atm_ext="Num4D",
+                      deactivate_verbosity=True)
