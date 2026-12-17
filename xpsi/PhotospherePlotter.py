@@ -1116,11 +1116,12 @@ class PhotospherePlotter( Photosphere ):
             be set to the lowest colour in each colourmap.
 
         :param tuple(int,int) figsize:
-            The figure size (width, height) in *inches*. If the dimensions are
-            inconsistent with the aspect ratio suggested by the
-            :obj`panel_layout` settings, the height of the figure will be
-            automatically rescaled to achieve congruence, meaning each panel is
-            approximately square.
+            Classic style only. The figure size (width, height) in *inches*.
+            If the dimensions are inconsistent with the aspect ratio suggested
+            by the :obj`panel_layout` settings, the height of the figure will
+            be automatically rescaled to achieve congruence, meaning each panel
+            is approximately square. The other styles size the figure from the
+            panels; use :obj:`dpi_scale` to change the resolution.
 
         :param bool usetex:
             Use TeX backend for figure text.
@@ -1238,7 +1239,7 @@ class PhotospherePlotter( Photosphere ):
                     normalise_each_panel=normalise_each_panel,
                     energy_annotation_format=energy_annotation_format,
                     phase_annotation_format=phase_annotation_format,
-                    colormap=colormap, figsize=figsize, usetex=usetex,
+                    colormap=colormap, usetex=usetex,
                     fontsize_scale=fontsize_scale, dpi_scale=dpi_scale,
                     style=style, transparent=transparent, colour_by=colour_by,
                     log_intensity=log_intensity,
@@ -1737,7 +1738,7 @@ class PhotospherePlotter( Photosphere ):
                          phase_bounds=None, normalise_each_panel=True,
                          energy_annotation_format='[%.1f keV]',
                          phase_annotation_format='[%.1f cycles]',
-                         colormap=None, figsize=None, usetex=False,
+                         colormap=None, usetex=False,
                          fontsize_scale=1.0, dpi_scale=1.0, style='dark',
                          transparent=False, colour_by='temperature',
                          log_intensity=True, intensity_decades=2.0,
@@ -1874,8 +1875,6 @@ class PhotospherePlotter( Photosphere ):
                 raise ValueError('There are too few panels for the requested '
                                  'number of sky maps.')
         panel_in = 4.0
-        if figsize is not None and figsize != (10, 10):
-            panel_in = max(2.0, min(figsize[0] / (ncol + 0.6), 8.0))
         pad_in = 0.25 * panel_in
         title_in = 0.95
         cbar_kinds = []
@@ -2231,6 +2230,9 @@ class PhotospherePlotter( Photosphere ):
             star without light bending, for comparison (temperature
             colouring).
         :param temperature_range: (min, max) of log10 T for the colour scale.
+        :param tuple figsize: The figure is scaled to the width
+            ``figsize[0]`` [inches]; the height follows from the panels.
+            Ignored for ``style='classic'``.
         :param str energy_annotation_format: Format of the energy [keV] in
             the title of the intensity panel, as for the movie frames.
 
