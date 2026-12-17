@@ -1,0 +1,1 @@
+Fixed the rotation of the Stokes Q and U signals by the spin-axis position angle in ``Photosphere.integrate``, where Q was overwritten before being used to compute U. Model U was therefore wrong for angles other than 0 and ±pi/2.
