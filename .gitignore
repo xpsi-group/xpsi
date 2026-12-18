@@ -172,3 +172,9 @@ examples/examples_modeling_tutorial/model_data/nsx_H_v200804.out
 # Claude code
 CLAUDE.md
 .claude/
+# files written by the tutorials and tests from the fast example's outputs
+examples/examples_fast/Outputs/*_transformed*.txt
+examples/examples_fast/Outputs/*_importance_sampled_prior_change.txt
+docs/source/images/
+docs/source/config_importance_sampling.ini
+docs/source/*__signalplot_*

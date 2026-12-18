@@ -72,7 +72,7 @@ Can happen in PostProcessing for runs with ``use_nestcheck=[False]`` (e.g. impor
       :alt: image
       :width: 10cm
 
-The problem is the ``xpsi/xpsi/surface_radiation_field/local_variables.pyx`` file which should be overwritten by ``xpsi/xpsi/surface_radiation_field/archive/local_variables/PST_U.pyx`` or ``xpsi/xpsi/surface_radiation_field/archive/local_variables/two_spots.pyx`` (depending on the model) and then re-install X-PSI.
+The sky maps are computed from the *global variables* read by the compiled surface radiation field module (``xpsi/xpsi/surface_radiation_field/local_variables.pyx``); if they do not match that module, the image is wrong, as above. Since X-PSI v3.5.0, ``PhotospherePlotter`` builds them from the hot regions for the default module. With an earlier version, or a different compiled module, subclass ``PhotospherePlotter`` and return the global variables that module expects in ``global_variables``.
 
 .. rubric:: *ImportError: No module named tools*
 

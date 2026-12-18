@@ -1,0 +1,1 @@
+Added ``PhotospherePlotter.plot_sky_map``, which draws a single sky map at a chosen phase and returns the figure (with the energy of an intensity panel in its title, formatted with ``energy_annotation_format``), and a ``cos_inclination`` option for ``PhotospherePlotter.image``, which images the star from another viewing direction without changing the model.

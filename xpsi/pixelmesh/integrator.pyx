@@ -453,15 +453,18 @@ def integrate(size_t numThreads,
                             ## Sky-map cache: I_obs / E (photon specific intensity, unnormalised) for
                             ## the requested phases and energies, stored at the pixel's own INDEX so
                             ## that it lines up with X[INDEX], Y[INDEX] (PhotospherePlotter plots them
-                            ## together).
+                            ## together). The cache has one row per cached phase: row `search`.
+                            ## cache_phase_indices[search] is an index into all phases, so it must not
+                            ## be used as the row: when only some phases are cached (time_is_space
+                            ## sky maps) it would write past the end of the cache.
                             if cache_intensities == 1:
                                 for search in range(N_CP):
                                     if k == <size_t> cache_phase_indices[search]:
                                         if cache_counter_E < N_CE and p == <size_t> cache_energy_indices[cache_counter_E]:
                                             if single_precision_cache == 0:
-                                                IMAGE_DUB[cache_phase_indices[search], cache_counter_E, INDEX] = I_E / energies[p]
+                                                IMAGE_DUB[search, cache_counter_E, INDEX] = I_E / energies[p]
                                             else:
-                                                IMAGE[cache_phase_indices[search], cache_counter_E, INDEX] = I_E / energies[p]
+                                                IMAGE[search, cache_counter_E, INDEX] = I_E / energies[p]
 
                 ## Centre ray: a disc of radius half the first ring radius.
                 if ORIGIN_HIT == 1:
@@ -493,9 +496,9 @@ def integrate(size_t numThreads,
                             if k == <size_t> cache_phase_indices[search]:
                                 if cache_counter_E < N_CE and p == <size_t> cache_energy_indices[cache_counter_E]:
                                     if single_precision_cache == 0:
-                                        IMAGE_DUB[cache_phase_indices[search], cache_counter_E, 0] = I_E / energies[p]
+                                        IMAGE_DUB[search, cache_counter_E, 0] = I_E / energies[p]
                                     else:
-                                        IMAGE[cache_phase_indices[search], cache_counter_E, 0] = I_E / energies[p]
+                                        IMAGE[search, cache_counter_E, 0] = I_E / energies[p]
 
                 if cache_intensities == 1:
                     for search in range(N_CP):

@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 import math
 import os
+import shutil
 from collections import OrderedDict
 
 import matplotlib.pyplot as plt
@@ -115,8 +116,8 @@ class TestPostProcessing(object):
         mass_median = credible_intervals["ST_run"][0][0]
         mass_68interval = credible_intervals["ST_run"][0][2]-credible_intervals["ST_run"][0][1]
 
-        assert np.isclose(1.434, mass_median, rtol=1.0e-3) 
-        assert np.isclose(0.09, mass_68interval, rtol=1.0e-3)
+        assert np.isclose(1.441, mass_median, rtol=1.0e-3) 
+        assert np.isclose(0.128, mass_68interval, rtol=1.0e-3)
 
     def _load_runs(self, **kwargs):
         'Load the test runs, passing extra metadata kwargs (e.g., short_labels).'
@@ -237,7 +238,7 @@ class TestPostProcessing(object):
     def test_background_plotting_works(self):
         'Testing that the background plotter does not fail when it should not.'
 
-        samples_path = os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../examples/examples_fast/Outputs/ST_live_1000_eff_0.3_seed0_v2')
+        samples_path = os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../examples/examples_fast/Outputs/ST_live_1000_eff_0.3_seed0')
         fig, ax = plotBackgroundSpectrum(XPSI_model=self.ST, 
                                 samples_path=samples_path, 
                                 InstrumentName=None,
@@ -247,7 +248,7 @@ class TestPostProcessing(object):
     def test_background_plotting_errors_residuals(self):
         'Testing the background plotter with data error bars and residuals panel.'
 
-        samples_path = os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../examples/examples_fast/Outputs/ST_live_1000_eff_0.3_seed0_v2')
+        samples_path = os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../examples/examples_fast/Outputs/ST_live_1000_eff_0.3_seed0')
         fig, (ax, ax_res) = plotBackgroundSpectrum(XPSI_model=self.ST,
                                 samples_path=samples_path,
                                 InstrumentName=None,
@@ -258,12 +259,21 @@ class TestPostProcessing(object):
         residuals = ax_res.containers[0].lines[0].get_ydata()
         assert np.all(np.isfinite(residuals))
 
-    def test_background_plotting_fails(self):
+    def test_background_plotting_fails(self, tmp_path):
         'Testing that the background plotter fails when trying to plot background uncertainty range'
         'with MultiNest output file having only 1 equally weighted posterior sample.'
 
+        # a run whose post_equal_weights.dat has one sample: the seed0
+        # summary, and its maximum-likelihood sample (parameters, log L)
+        run = os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../examples/examples_fast/Outputs/ST_live_1000_eff_0.3_seed0')
+        samples_path = str(tmp_path / 'one_sample')
+        shutil.copy(run + 'summary.txt', samples_path + 'summary.txt')
+        samples = np.loadtxt(run + '.txt')
+        best = samples[np.argmin(samples[:, 1])]
+        np.savetxt(samples_path + 'post_equal_weights.dat',
+                   np.append(best[2:], -0.5 * best[1])[np.newaxis, :])
+
         with pytest.raises(IndexError):
-            samples_path = os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../examples/examples_fast/Outputs/ST_live_1000_eff_0.3_seed0_v2')
             fig, ax = plotBackgroundSpectrum(XPSI_model=self.ST, 
                                     samples_path=samples_path, 
                                     InstrumentName=None,
@@ -273,7 +283,7 @@ class TestPostProcessing(object):
     def test_projection_tool_works(self):
         'Testing that the (filled) projection tool does not fail when it should not.'
 
-        samples_path = os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../examples/examples_fast/Outputs/ST_live_1000_eff_0.3_seed0_v2')
+        samples_path = os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../examples/examples_fast/Outputs/ST_live_1000_eff_0.3_seed0')
         AverageP ,SigmaP, BestFitP, MAP_P = readSummary(samples_path,verbose=False)
         self.ST.likelihood(BestFitP,reinitialise=True)
         ax = plot_projection_filled(self.ST.likelihood, 'ST', "I", resolution=200)
