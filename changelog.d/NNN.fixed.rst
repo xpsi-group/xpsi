@@ -1,0 +1,1 @@
+Fixed ``PhotospherePlotter.image`` with ``atm_ext="user"``, which imaged the hot regions (and ``Everywhere``) with the burst blackbody extension instead of the user extension. ``Everywhere`` is now imaged with the same atmosphere code (``elsewhere_wrapper``) as its ordinary signal.
