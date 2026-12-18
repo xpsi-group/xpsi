@@ -11,6 +11,7 @@ the hot regions) and ``Everywhere`` (a uniform surface without hot regions).
    emission dominates, so a missing elsewhere, or one in the wrong
    atmosphere or normalisation, changes the ratio of the two codes' fluxes
    between 0.3 and 2 keV by tens of percent.
+4. The 2D projection tool with elsewhere and everywhere.
 """
 
 import numpy as np
@@ -213,3 +214,54 @@ def test_image_plane_spectrum_everywhere():
     image = _image(photosphere, np.linspace(0.0, 1.0, 3)).images[0][:, 0]
     ratio = ordinary / image
     assert abs(ratio[0] / ratio[1] - 1.0) < 0.015
+
+
+# ---------------------------------------------------------------------------
+# 2D projection tool
+# ---------------------------------------------------------------------------
+
+def _projection_rgba(params, model, **kwargs):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from xpsi.utilities.ProjectionToolFilled import plot_projection_filled
+    ax = plot_projection_filled(params, model, "I", resolution=101,
+                                colorbar=False, **kwargs)
+    images = [im.get_array() for im in ax.get_images()]
+    plt.close(ax.figure)
+    return images[-1]   # the near hemisphere
+
+
+def test_projection_tool_elsewhere_and_everywhere():
+    from xpsi.utilities.ProjectionToolFilled import (
+        surface_background_temperature, animate_projection_filled)
+    spot = dict(p__phase_shift=0.0, p__super_colatitude=np.arccos(COSI),
+                p__super_radius=0.3, p__super_temperature=6.3,
+                cos_inclination=COSI)
+    centre, corner = (50, 50), (50, 5)   # spot centre; outside the spot
+
+    near = _projection_rgba(spot, "ST")
+    assert near[centre][3] == 1.0 and near[corner][3] == 0.0
+
+    params = dict(spot, elsewhere_temperature=5.9)
+    assert surface_background_temperature(params, "ST") == 5.9
+    near = _projection_rgba(params, "ST", elsewhere_alpha=0.6)
+    assert near[centre][3] == 1.0 and near[corner][3] == pytest.approx(0.6)
+    assert not np.allclose(near[centre][:3], near[corner][:3])
+    near = _projection_rgba(params, "ST", elsewhere_temperature=False)
+    assert near[corner][3] == 0.0
+    near = _projection_rgba(spot, "ST", elsewhere_temperature=6.0)
+    assert near[corner][3] > 0.0
+
+    uniform = dict(temperature=6.0, cos_inclination=COSI)
+    near = _projection_rgba(uniform, "Everywhere")
+    assert near[centre][3] == near[corner][3] > 0.0
+    assert np.allclose(near[centre][:3], near[corner][:3])
+
+
+def test_projection_tool_everywhere_movie(tmp_path):
+    from xpsi.utilities.ProjectionToolFilled import animate_projection_filled
+    out = animate_projection_filled(dict(temperature=6.0, cos_inclination=COSI),
+                                    "Everywhere", filename=str(tmp_path / "m.gif"),
+                                    n_frames=2, resolution=60, dpi=30)
+    assert (tmp_path / "m.gif").exists() and out.endswith("m.gif")

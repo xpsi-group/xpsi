@@ -2511,7 +2511,8 @@ def image_best_fit(likelihood, samples_path=None, point='maxL',
         Options for the movie, e.g. ``dict(cycles=2, seconds_per_cycle=4)``.
 
     :param str projection_2D_model:
-        Model string for the 2D projection tool (e.g. ``'ST'``, ``'PDT-U'``);
+        Model string for the 2D projection tool (e.g. ``'ST'``, ``'PDT-U'``,
+        or ``'Everywhere'``; emission elsewhere is included automatically);
         if given, its image (``<file_root>_2D.png``) and, with ``movie``, its
         movie (``<file_root>_2D.mp4``) are written as well.
 
@@ -2659,6 +2660,14 @@ def image_best_fit(likelihood, samples_path=None, point='maxL',
                     # the rotated phase and switch that option off
                     value += 0.5
                 params[prefix + '__' + key if prefix else key] = value
+        # the rest of the surface (fixed values included)
+        for surface, key in ((photosphere.elsewhere, 'elsewhere_temperature'),
+                             (photosphere.everywhere, 'temperature')):
+            if surface is not None:
+                try:
+                    params[key] = float(surface[key])
+                except Exception:
+                    pass
         params['cos_inclination'] = (
             _m.cos(plotter._ray_map_inclination) if cos_inclination is not None
             else float(likelihood.star.spacetime['cos_inclination']))
