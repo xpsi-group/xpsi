@@ -467,8 +467,9 @@ class PhotospherePlotter( Photosphere ):
             "user": A user-provided extension which can be set up by replacing the contents of
             the file hot_user.pyx (and elsewhere_user.pyx if needed) and re-installing X-PSI
             (if not changed, "user" is the same as "BB").
-            If ``None`` (default), the atmosphere of the hot regions is used.
-            A value that differs from the hot regions' atmosphere raises
+            If ``None`` (default), the atmosphere of the hot regions is used
+            (or of ``everywhere`` if there are no hot regions).
+            A value that differs from that atmosphere raises
             :class:`ValueError`, so that the images and the ordinary pulse
             calculation use the same atmosphere.
 
@@ -499,6 +500,10 @@ class PhotospherePlotter( Photosphere ):
         else:
             raise TypeError('Got an unrecognised atm_ext argument. Note that the only allowed '
                             'atmosphere options are at the moment "BB", "Num4D", and "user".')
+        if self.photosphere.hot is None and self.photosphere.everywhere is not None:
+            atmosphere = self.photosphere._everywhere_atmosphere
+        else:
+            atmosphere = self.photosphere._hot_atmosphere
         ref = self.photosphere._spacetime # geometry shortcut saves characters
         _DV = deactivate_verbosity
 
@@ -669,7 +674,7 @@ class PhotospherePlotter( Photosphere ):
                                 ref.obl_surfgrav_ind,
                                 _ray_map,
                                 self.global_to_local_file,
-                                self.photosphere._hot_atmosphere,
+                                atmosphere,
                                 atmosphere_extension)
 
             if images[0] == 1:
@@ -1123,7 +1128,7 @@ class PhotospherePlotter( Photosphere ):
         :param tuple(int,int) figsize:
             Classic style only. The figure size (width, height) in *inches*.
             If the dimensions are inconsistent with the aspect ratio suggested
-            by the :obj`panel_layout` settings, the height of the figure will
+            by the :obj:`panel_layout` settings, the height of the figure will
             be automatically rescaled to achieve congruence, meaning each panel
             is approximately square. The other styles size the figure from the
             panels; use :obj:`dpi_scale` to change the resolution.
@@ -2473,7 +2478,8 @@ def image_best_fit(likelihood, samples_path=None, point='maxL',
 
     :param str atm_ext:
         Atmosphere extension for imaging (``'BB'``, ``'Num4D'``, ``'user'``);
-        by default that of the model's hot regions. A numerical
+        by default that of the model's hot regions (or of ``everywhere``),
+        as in :meth:`PhotospherePlotter.image`. A numerical
         atmosphere must already be loaded in the photosphere (as in the
         model script).
 
@@ -2688,37 +2694,46 @@ def image_best_fit(likelihood, samples_path=None, point='maxL',
 
 
 def _image_plane_atm_ext(photosphere, atm_ext=None):
-    """ The atmosphere extension for imaging the hot regions.
+    """ The atmosphere extension for imaging the hot regions, or
+    ``everywhere`` if the photosphere has no hot regions.
 
     :param photosphere: An instance of :class:`~.Photosphere.Photosphere`.
     :param str atm_ext: ``"BB"``, ``"Num4D"``, ``"user"``, or ``None`` for
-        the atmosphere of the hot regions.
+        the atmosphere of the hot regions (or of ``everywhere``).
 
     :returns: The extension, as a string.
 
-    :raises ValueError: If the hot regions use an atmosphere that the
-        image-plane code does not support, use different atmospheres, or use
-        another atmosphere than :obj:`atm_ext`.
+    :raises ValueError: If :obj:`atm_ext` is ``None`` and the hot regions
+        use different atmospheres or one that the image-plane code does not
+        support, or if :obj:`atm_ext` differs from the atmosphere of the hot
+        regions (or of ``everywhere``).
     """
     names = {1: 'BB', 2: 'Num4D', 5: 'user'}
     hot = getattr(photosphere, 'hot', None)
     regions = [] if hot is None else list(getattr(hot, 'objects', [hot]))
     codes = sorted({r.atm_ext for r in regions})
     if not codes:
-        return 'BB' if atm_ext is None else atm_ext
-    if len(codes) > 1 or codes[0] not in names:
-        if atm_ext is None:
-            raise ValueError('The hot regions use an atmosphere that the '
-                             'image-plane code does not support, or different '
-                             'atmospheres; pass atm_ext explicitly.')
-        return atm_ext
-    hot_atm = names[codes[0]]
+        everywhere = getattr(photosphere, 'everywhere', None)
+        if everywhere is None:
+            return 'BB' if atm_ext is None else atm_ext
+        model_atm = {1: 'BB', 2: 'Num4D', 3: 'user'}[everywhere.atm_ext]
+        source = 'everywhere'
+    else:
+        if len(codes) > 1 or codes[0] not in names:
+            if atm_ext is None:
+                raise ValueError('The hot regions use an atmosphere that the '
+                                 'image-plane code does not support, or '
+                                 'different atmospheres; pass atm_ext '
+                                 'explicitly.')
+            return atm_ext
+        model_atm = names[codes[0]]
+        source = 'the hot regions'
     if atm_ext is None:
-        return hot_atm
-    if atm_ext != hot_atm:
-        raise ValueError('atm_ext="%s" differs from the atmosphere of the hot '
-                         'regions ("%s"). Leave atm_ext as None to use the hot '
-                         'regions\' atmosphere.' % (atm_ext, hot_atm))
+        return model_atm
+    if atm_ext != model_atm:
+        raise ValueError('atm_ext="%s" differs from the atmosphere of %s '
+                         '("%s"). Leave atm_ext as None to use the atmosphere '
+                         'of %s.' % (atm_ext, source, model_atm, source))
     return atm_ext
 
 
