@@ -72,7 +72,7 @@ Can happen in PostProcessing for runs with ``use_nestcheck=[False]`` (e.g. impor
       :alt: image
       :width: 10cm
 
-The sky maps are computed from the *global variables* read by the compiled surface radiation field module (``xpsi/xpsi/surface_radiation_field/local_variables.pyx``); if they do not match that module, the image is wrong, as above. Since X-PSI v3.5.0, ``PhotospherePlotter`` builds them from the hot regions for the default module. With an earlier version, or a different compiled module, subclass ``PhotospherePlotter`` and return the global variables that module expects in ``global_variables``.
+The sky maps are computed from the *global variables* read by the compiled surface radiation field module (``xpsi/xpsi/surface_radiation_field/local_variables.pyx``); if they do not match that module, the image is wrong, as above. Since X-PSI v3.5.0, ``PhotospherePlotter`` builds them from the hot regions for the default module, and from the ``elsewhere`` (or ``everywhere``) temperature for the rest of the surface. With an earlier version, or a different compiled module, subclass ``PhotospherePlotter`` and return the global variables that module expects in ``global_variables``.
 
 .. rubric:: *ImportError: No module named tools*
 

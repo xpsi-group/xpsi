@@ -365,7 +365,13 @@ def intensity_from_globals(double[::1] energies,
 
     :param double[::1] global_variables:
         A 1D :class:`numpy.ndarray` of global variables controlling the surface
-        radiation field.
+        radiation field. The default module
+        (``xpsi/surface_radiation_field/local_variables.pyx``) reads 17: two
+        hot regions (16, see
+        :func:`~xpsi.PhotospherePlotter.hot_region_global_variables`) and the
+        log10 temperature elsewhere (negative for no emission there). A
+        vector of 16 is padded with -1. Points elsewhere use the same
+        atmosphere as the hot regions here.
 
     :param double R_eq:
         The equatorial radius in metres. Needed for effective gravity universal
@@ -436,6 +442,11 @@ def intensity_from_globals(double[::1] energies,
         units of photons/s/keV/cm^2/sr.
 
     """
+    if global_variables.shape[0] == 16:
+        # the default local_variables module reads a 17th variable, the
+        # elsewhere log10 temperature; -1 means no elsewhere emission
+        global_variables = np.append(global_variables, -1.0)
+
     cdef size_t _atmos_extension
     cdef _GEOM GEOM
 

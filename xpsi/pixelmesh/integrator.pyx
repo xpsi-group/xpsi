@@ -31,6 +31,11 @@ from xpsi.surface_radiation_field.hot_wrapper cimport (init_hot,
                                                eval_hot_norm,
                                                free_hot)
 
+from xpsi.surface_radiation_field.elsewhere_wrapper cimport (init_elsewhere,
+                                                     free_elsewhere,
+                                                     eval_elsewhere,
+                                                     eval_elsewhere_norm)
+
 from xpsi.surface_radiation_field.local_variables cimport (storage,
                                                            HIT_or_MISS,
                                                            init_local_variables,
@@ -43,6 +48,24 @@ from xpsi.pixelmesh.geometricConfiguration cimport _GEOM
 cdef int SUCCESS = 0
 cdef double keV = 1.60217662e-16
 cdef double _2pi = 2.0 * M_PI
+
+cdef inline double surface_intensity(size_t T,
+                                     double E_prime,
+                                     double mu,
+                                     const double *const local_vars,
+                                     void *const hot_data,
+                                     void *const elsewhere_data,
+                                     int use_elsewhere,
+                                     double elsewhere_to_hot_norm) noexcept nogil:
+    ## Specific intensity in the units of the hot-region atmosphere, whose
+    ## normalisation (eval_hot_norm) is applied to the integrated flux. A point
+    ## outside the hot regions (local_vars[2] == 0, set by the default
+    ## local_variables module) uses the elsewhere atmosphere, rescaled to the
+    ## hot normalisation.
+    if use_elsewhere == 1 and local_vars[2] == 0.0:
+        return (eval_elsewhere(T, E_prime, mu, local_vars, elsewhere_data, 0)
+                * elsewhere_to_hot_norm)
+    return eval_hot_I(T, E_prime, mu, local_vars, hot_data, 0)
 
 def integrate(size_t numThreads,
               double r_s,
@@ -72,7 +95,9 @@ def integrate(size_t numThreads,
               reuse_ray_map = None,
               global_to_local_file = None,
               atmosphere = None,
-              atmosphere_extension = 1):
+              atmosphere_extension = 1,
+              elsewhere_atmosphere = None,
+              size_t elsewhere_atmosphere_extension = 0):
 
     """
     Compute image-plane-to-star X-ray light-curves when the photospheric
@@ -88,7 +113,24 @@ def integrate(size_t numThreads,
 
     This routine is OpenMP-parallelised.
 
+    The default surface radiation field module
+    (``xpsi/surface_radiation_field/local_variables.pyx``) reads 17 global
+    variables; the last is the log10 temperature of the surface outside the
+    hot regions (elsewhere), with a negative value for no emission there. A
+    vector of 16 is padded with -1 (no elsewhere emission).
+
+    If ``elsewhere_atmosphere_extension`` is non-zero (1: BB, 2: Num4D,
+    3: user, as for :class:`~xpsi.Elsewhere.Elsewhere`), points outside the
+    hot regions use that atmosphere (with the numerical table
+    ``elsewhere_atmosphere``, if any) instead of the hot-region atmosphere.
+    This requires the default local_variables module, which flags those
+    points in its third local variable.
+
     """
+    if radiation_field_global_variables.shape[0] == 16:
+        radiation_field_global_variables = np.append(
+            radiation_field_global_variables, -1.0)
+
     setbuf(stdout, NULL)
     printf("Imaging the star and computing light-curves...")
 
@@ -293,7 +335,8 @@ def integrate(size_t numThreads,
     # Initialise the source radiation field
     ## Surface radiation field: which pixels radiate (HIT_or_MISS), their local
     ## variables such as temperature (eval_local_variables), and the specific
-    ## intensity (eval_hot_I); shared with the cellmesh pulse-profile code.
+    ## intensity (eval_hot_I, or eval_elsewhere outside the hot regions; see
+    ## surface_intensity); shared with the cellmesh pulse-profile code.
     cdef storage *local_vars_buf = init_local_variables(N_T, filepath)
     cdef _preloaded *preloaded = NULL
     cdef void *data = NULL
@@ -302,6 +345,18 @@ def integrate(size_t numThreads,
         data = init_hot(N_T, preloaded, atmosphere_extension)
     else:
         data = init_hot(N_T, NULL, atmosphere_extension)
+
+    cdef _preloaded *else_preloaded = NULL
+    cdef void *else_data = NULL
+    cdef int use_elsewhere = 0
+    cdef double elsewhere_to_hot_norm = 1.0
+    if elsewhere_atmosphere_extension > 0:
+        use_elsewhere = 1
+        if elsewhere_atmosphere:
+            else_preloaded = init_preload(elsewhere_atmosphere)
+        else_data = init_elsewhere(N_T, else_preloaded,
+                                   elsewhere_atmosphere_extension)
+        elsewhere_to_hot_norm = eval_elsewhere_norm() / eval_hot_norm()
 
     cdef double[:,::1] integrated_flux = np.zeros((N_P, N_E), dtype = np.double)
 
@@ -435,12 +490,14 @@ def integrate(size_t numThreads,
                                                  local_vars_buf,
                                                  T)
 
-                            I_E = eval_hot_I(T,
-                                           E_prime,
-                                           cos_zenith[INDEX],
-                                           local_vars_buf.local_variables[T],
-                                           data,
-                                           0)
+                            I_E = surface_intensity(T,
+                                                    E_prime,
+                                                    cos_zenith[INDEX],
+                                                    local_vars_buf.local_variables[T],
+                                                    data,
+                                                    else_data,
+                                                    use_elsewhere,
+                                                    elsewhere_to_hot_norm)
 
                             ## Observed specific intensity: I_obs(E) = I_emit(E Z) / Z^3, from
                             ## invariance of I/E^3 (PJ12, Section 4).
@@ -478,12 +535,14 @@ def integrate(size_t numThreads,
                                          local_vars_buf,
                                          T)
 
-                    I_E = eval_hot_I(T,
-                                   E_prime,
-                                   cos_zenith[0],
-                                   local_vars_buf.local_variables[T],
-                                   data,
-                                   0)
+                    I_E = surface_intensity(T,
+                                            E_prime,
+                                            cos_zenith[0],
+                                            local_vars_buf.local_variables[T],
+                                            data,
+                                            else_data,
+                                            use_elsewhere,
+                                            elsewhere_to_hot_norm)
 
                     I_E = I_E * pow(Z[0], -3.0)
 
@@ -533,6 +592,10 @@ def integrate(size_t numThreads,
         free_preload(preloaded)
 
     free_hot(N_T, data)
+    if use_elsewhere == 1:
+        if elsewhere_atmosphere:
+            free_preload(else_preloaded)
+        free_elsewhere(N_T, else_data)
     free_local_variables(N_T, local_vars_buf)
     free(HIT)
     free(r_FULL)

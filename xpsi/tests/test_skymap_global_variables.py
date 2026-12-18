@@ -2,7 +2,7 @@
 builds the global variables for imaging a photosphere's hot regions with the
 compiled default ``local_variables`` module.
 
-1. The 16 numbers for each hot-region type (fast, no imaging).
+1. The 17 numbers for each hot-region type (fast, no imaging).
 2. End to end: for the same parameters, the pulse profile computed by the
    image-plane code (:meth:`xpsi.PhotospherePlotter.image`) must match the
    ordinary pulse calculation (``Photosphere.integrate``). This fixes the
@@ -83,7 +83,8 @@ def test_global_variables_layout():
                 s["omit_colatitude"], phi_s, s["omit_radius"],      # omission
                 s["super_colatitude"], phi_s - s["omit_azimuth"], s["super_radius"],
                 p["super_temperature"], p["cede_temperature"],
-                -1.0, s["super_temperature"]]
+                -1.0, s["super_temperature"],
+                -1.0]                                               # no elsewhere
     assert np.allclose(gv, expected)
 
 

@@ -45,10 +45,11 @@ class PhotospherePlotter( Photosphere ):
         surface radiation field module that X-PSI compiles by default
         (``xpsi/surface_radiation_field/local_variables.pyx``), which
         describes up to two hot regions, each made of a superseding and a
-        ceding circle. See :func:`hot_region_global_variables` for what is
-        supported. If the photosphere has no hot regions but has a uniform
-        ``temperature`` (e.g. an ``Everywhere`` object), the whole surface
-        emits at that temperature.
+        ceding circle, and a uniform temperature elsewhere on the surface.
+        See :func:`hot_region_global_variables` for what is supported. If the
+        photosphere has no hot regions but has a uniform ``temperature``
+        (e.g. an ``Everywhere`` object), the whole surface emits at that
+        temperature (the elsewhere slot of the vector).
 
         Subclass and override this property if you have compiled a different
         ``local_variables`` module (with its own global variables), such as
@@ -72,9 +73,8 @@ class PhotospherePlotter( Photosphere ):
                                       'no uniform temperature: subclass and '
                                       'provide an implementation of '
                                       'global_variables.')
-        gv = _np.zeros(16)
-        gv[2] = _pi           # primary superseding circle covers the star
-        gv[12] = temperature
+        gv = _np.zeros(17)
+        gv[16] = temperature  # no hot regions: the whole surface emits
         return gv
 
     @property
@@ -471,7 +471,8 @@ class PhotospherePlotter( Photosphere ):
             (or of ``everywhere`` if there are no hot regions).
             A value that differs from that atmosphere raises
             :class:`ValueError`, so that the images and the ordinary pulse
-            calculation use the same atmosphere.
+            calculation use the same atmosphere. Emission from ``elsewhere``
+            always uses the atmosphere of the ``elsewhere`` object.
 
         :param dict animate_kwargs:
             Dictionary of keyword arguments passed to
@@ -491,19 +492,13 @@ class PhotospherePlotter( Photosphere ):
                             % ', '.join(unknown))
 
         atm_ext = _image_plane_atm_ext(self.photosphere, atm_ext)
-        if atm_ext=="BB":
-            atmosphere_extension = 1
-        elif atm_ext=="Num4D":
-            atmosphere_extension = 2
-        elif atm_ext=="user":
-            atmosphere_extension = 3
-        else:
+        if atm_ext not in ('BB', 'Num4D', 'user'):
             raise TypeError('Got an unrecognised atm_ext argument. Note that the only allowed '
                             'atmosphere options are at the moment "BB", "Num4D", and "user".')
-        if self.photosphere.hot is None and self.photosphere.everywhere is not None:
-            atmosphere = self.photosphere._everywhere_atmosphere
-        else:
-            atmosphere = self.photosphere._hot_atmosphere
+        (atmosphere_extension, atmosphere,
+         elsewhere_extension, elsewhere_atmosphere) = _image_plane_atmospheres(
+             self.photosphere, atm_ext,
+             type(self).global_variables is PhotospherePlotter.global_variables)
         ref = self.photosphere._spacetime # geometry shortcut saves characters
         _DV = deactivate_verbosity
 
@@ -675,7 +670,9 @@ class PhotospherePlotter( Photosphere ):
                                 _ray_map,
                                 self.global_to_local_file,
                                 atmosphere,
-                                atmosphere_extension)
+                                atmosphere_extension,
+                                elsewhere_atmosphere,
+                                elsewhere_extension)
 
             if images[0] == 1:
                 raise Exception('A numerical error arose during imaging '
@@ -712,9 +709,13 @@ class PhotospherePlotter( Photosphere ):
             self._ray_map_inclination = inclination
             self._imaged_global_variables = _np.array(_global_variables,
                                                       dtype=_np.double)
+            if len(self._imaged_global_variables) == 16:
+                # as in the integrator: no emission elsewhere
+                self._imaged_global_variables = _np.append(
+                    self._imaged_global_variables, -1.0)
             self._imaged_default_surface = (
                 type(self).global_variables is PhotospherePlotter.global_variables
-                and len(self._imaged_global_variables) == 16)
+                and len(self._imaged_global_variables) == 17)
             self._imaged_phases = (_np.asarray(phases)[cache_phase_indices]
                                    if cache_intensities else None)
             self._imaged_energies = (_np.asarray(energies)[cache_energy_indices]
@@ -2737,6 +2738,50 @@ def _image_plane_atm_ext(photosphere, atm_ext=None):
     return atm_ext
 
 
+
+def _image_plane_atmospheres(photosphere, atm_ext, default_surface=True):
+    """ Atmospheres for the image-plane integrator.
+
+    :param photosphere: An instance of :class:`~.Photosphere.Photosphere`.
+    :param str atm_ext: ``"BB"``, ``"Num4D"`` or ``"user"``, from
+        :func:`_image_plane_atm_ext`.
+    :param bool default_surface: Whether the global variables are those of
+        the default surface radiation field module, which flags the points
+        outside the hot regions so that they can use their own atmosphere.
+
+    :returns: ``(hot_extension, hot_atmosphere, elsewhere_extension,
+        elsewhere_atmosphere)``, the extension codes of
+        ``surface_radiation_field.hot_wrapper`` and ``elsewhere_wrapper``
+        (``elsewhere_extension`` 0: no separate elsewhere atmosphere).
+
+    :raises ValueError: If a numerical atmosphere is needed but not loaded.
+    """
+    hot_codes = {'BB': 1, 'Num4D': 2, 'user': 5}
+    else_codes = {'BB': 1, 'Num4D': 2, 'user': 3}
+    hot_extension, hot_atmosphere = hot_codes[atm_ext], photosphere._hot_atmosphere
+    elsewhere_extension, elsewhere_atmosphere = 0, None
+    source = None
+    if default_surface:
+        if photosphere.hot is None and photosphere.everywhere is not None:
+            # the whole surface is "elsewhere", with the everywhere atmosphere
+            hot_extension, hot_atmosphere = 1, None
+            elsewhere_extension = else_codes[atm_ext]
+            elsewhere_atmosphere = photosphere._everywhere_atmosphere
+            source = 'everywhere'
+        elif photosphere.hot is not None and photosphere.elsewhere is not None:
+            elsewhere_extension = photosphere.elsewhere.atm_ext
+            elsewhere_atmosphere = photosphere._elsewhere_atmosphere
+            source = 'elsewhere'
+    elif photosphere.hot is None and photosphere.everywhere is not None:
+        hot_atmosphere = photosphere._everywhere_atmosphere
+    if elsewhere_extension == 2 and not elsewhere_atmosphere:
+        raise ValueError('The numerical atmosphere of %s is not loaded: set '
+                         'the photosphere\'s %s_atmosphere first.'
+                         % (source, source))
+    return (hot_extension, hot_atmosphere or None,
+            elsewhere_extension, elsewhere_atmosphere or None)
+
+
 def _read_best_fit(samples_path, point, num_params):
     """ The maximum-likelihood (``point='maxL'``) or maximum-posterior
     (``'MAP'``) parameter vector of a MultiNest run: from the summary file if
@@ -2978,16 +3023,19 @@ def _intensity_levels(intensities, num_levels, add_zero_intensity_level):
     return levels
 
 def hot_region_global_variables(photosphere):
-    r""" Global variables for imaging the hot regions of a photosphere.
+    r""" Global variables for imaging the hot regions (and elsewhere) of a
+    photosphere.
 
-    Builds the 16 numbers read by the surface radiation field module that X-PSI
+    Builds the 17 numbers read by the surface radiation field module that X-PSI
     compiles by default (``xpsi/surface_radiation_field/local_variables.pyx``,
-    identical to ``archive/local_variables/PDT_U.pyx``), directly from the
-    photosphere's :class:`~.HotRegion.HotRegion` objects, so that no model
+    which extends ``archive/local_variables/PDT_U.pyx`` with emission
+    elsewhere), directly from the photosphere's :class:`~.HotRegion.HotRegion`
+    objects and its :class:`~.Elsewhere.Elsewhere` object, so that no model
     string or antiphase flag is needed.
 
     That module describes a primary (``p``) and a secondary (``s``) hot region,
-    each made of a superseding and a ceding circle:
+    each made of a superseding and a ceding circle, and the rest of the
+    surface:
 
     ======  ======================================================
     index   meaning
@@ -2998,11 +3046,17 @@ def hot_region_global_variables(photosphere):
     9-11    secondary ceding circle
     12, 13  primary superseding and ceding log10(T [K])
     14, 15  secondary superseding and ceding log10(T [K])
+    16      elsewhere log10(T [K]); -1 if there is no ``elsewhere``
     ======  ======================================================
 
     Angles are in radians. A point inside a superseding circle emits at its
     temperature if that temperature is non-negative; a point inside a ceding
     circle but outside its superseding circle emits at the ceding temperature.
+    Every other point, including the inside of an omission circle, emits at
+    the elsewhere temperature if that is non-negative, with the atmosphere of
+    the ``elsewhere`` object. This matches the ordinary pulse calculation,
+    which subtracts the elsewhere emission only where a hot region emits.
+    A circle of zero radius is empty.
 
     Mapping of the X-PSI hot-region types (the same conventions as
     :class:`~.HotRegion.HotRegion`; checked by comparing image-plane pulse
@@ -3036,19 +3090,26 @@ def hot_region_global_variables(photosphere):
         whereas the ordinary pulse calculation adds the signals of the two
         regions.
 
-        Emission from ``elsewhere`` (the rest of the surface) is not part of
-        this module and is not imaged.
+        An ``elsewhere`` object needs an ``elsewhere_temperature``
+        parameter; a custom elsewhere radiation field is not supported.
 
     """
     regions = list(photosphere.hot.objects)
     if len(regions) > 2:
         raise NotImplementedError('The compiled image-plane surface radiation '
                                   'field supports at most two hot regions.')
-    if photosphere.elsewhere is not None:
-        _warning('Emission from elsewhere is not imaged; only the hot regions '
-                 'are.')
 
-    gv = _np.zeros(16)
+    gv = _np.zeros(17)
+    gv[16] = -1.0
+    elsewhere = photosphere.elsewhere
+    if elsewhere is not None:
+        try:
+            gv[16] = elsewhere['elsewhere_temperature']
+        except KeyError:
+            raise NotImplementedError('The elsewhere object has no '
+                                      'elsewhere_temperature parameter: '
+                                      'subclass PhotospherePlotter and provide '
+                                      'global_variables for this model.')
     for k, region in enumerate(regions):
         try:
             T_super = region['super_temperature']

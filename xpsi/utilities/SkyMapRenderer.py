@@ -48,12 +48,15 @@ def surface_log_temperature(theta, phi, global_variables):
 
     :param theta: Colatitude(s) [radians].
     :param phi: Stellar-frame azimuth(s) [radians].
-    :param global_variables: The 16 global variables, as built by
-        :func:`xpsi.PhotospherePlotter.hot_region_global_variables`.
+    :param global_variables: The 17 global variables, as built by
+        :func:`xpsi.PhotospherePlotter.hot_region_global_variables` (16 for no
+        emission elsewhere).
 
     :returns: :math:`\log_{10}(T\,[\mathrm{K}])` at each point, or NaN where the
         surface does not emit. Where the two hot regions overlap, the secondary
-        takes precedence, as in the compiled module.
+        takes precedence, as in the compiled module. Outside the hot regions
+        (and inside omission circles) the surface is at the elsewhere
+        temperature, if that is non-negative.
     """
     gv = np.asarray(global_variables, dtype=float)
     theta = np.asarray(theta, dtype=float)
@@ -64,12 +67,14 @@ def surface_log_temperature(theta, phi, global_variables):
              + np.sin(colatitude) * np.sin(theta) * np.cos(phi - azimuth))
         return np.arccos(np.clip(c, -1.0, 1.0))
 
-    T = np.full(np.broadcast(theta, phi).shape, np.nan)
+    T_elsewhere = gv[16] if len(gv) > 16 and gv[16] >= 0.0 else np.nan
+    T = np.full(np.broadcast(theta, phi).shape, T_elsewhere)
     for b, t in ((0, 12), (6, 14)):
         s_colat, s_azi, s_rad, c_colat, c_azi, c_rad = gv[b:b+6]
         T_super, T_cede = gv[t], gv[t+1]
-        in_cede = separation(c_colat, c_azi) <= c_rad
-        in_super = separation(s_colat, s_azi) <= s_rad
+        # a circle of zero radius is empty
+        in_cede = (c_rad > 0.0) & (separation(c_colat, c_azi) <= c_rad)
+        in_super = (s_rad > 0.0) & (separation(s_colat, s_azi) <= s_rad)
         T = np.where(in_cede & ~in_super, T_cede, T)
         T = np.where(in_super & (T_super >= 0.0), T_super, T)
     return T
@@ -85,6 +90,8 @@ def temperature_norm(global_variables, padding=0.05):
             temps.append(gv[t])
         if gv[b+5] > 0.0 and gv[t+1] >= 0.0:
             temps.append(gv[t+1])
+    if len(gv) > 16 and gv[16] >= 0.0:
+        temps.append(gv[16])
     if not temps:
         return Normalize(5.0, 7.0)
     lo, hi = min(temps), max(temps)
@@ -220,6 +227,16 @@ def _clip_to_colatitudes(lines, theta_at, lo, hi):
     return [seg for seg in out if len(seg) > 1]
 
 
+def _grid_zorder(emit, inside):
+    """ Draw the grid under the emission (zorder 2), unless the emission
+    covers most of the disc (e.g. emission elsewhere or everywhere), where
+    the grid goes on top (zorder 4) so that it stays visible. """
+    n_inside = np.count_nonzero(inside)
+    if n_inside and np.count_nonzero(emit & inside) > 0.5 * n_inside:
+        return 4
+    return 2
+
+
 def _disc_layer(inside, st):
     disc = np.zeros(inside.shape + (4,))
     disc[..., :3] = to_rgb(st["disk"])
@@ -299,6 +316,9 @@ class SkyMapRenderer(object):
         self._theta_raster = self._raster(hit_theta)
         self._cos_raster = self._raster(np.where(self.hit, np.cos(a), 0.0))
         self._sin_raster = self._raster(np.where(self.hit, np.sin(a), 0.0))
+        # the stellar disc: pixels whose surrounding rays mostly hit the star
+        # (the surface coordinates above are meaningless outside it)
+        self._on_star = self._raster(self.hit.astype(float)) >= 0.5
         self._grid_cache = {}
 
     # ---- helpers
@@ -326,7 +346,7 @@ class SkyMapRenderer(object):
         """ log10 T per raster pixel at ``phase``, from ``pattern(theta, phi)``
         (e.g. :func:`surface_log_temperature` with the global variables). """
         th, az = self.surface_coordinates_raster(phase)
-        return pattern(th, az)
+        return np.where(self._on_star, pattern(th, az), np.nan)
 
     def intensity_raster(self, values, phase=0.0, pattern=None):
         """ Interpolate per-ray intensities to the raster.
@@ -344,7 +364,7 @@ class SkyMapRenderer(object):
         emitting = self.hit & np.isfinite(values) & (values > 0.0)
         if pattern is not None:
             th, az = self.surface_coordinates_raster(phase)
-            label_pix = pattern(th, az)
+            label_pix = np.where(self._on_star, pattern(th, az), np.nan)
             emit = np.isfinite(label_pix)
             label_ray = np.where(self.hit,
                                  pattern(self.theta, self.surface_azimuth(phase)),
@@ -392,8 +412,6 @@ class SkyMapRenderer(object):
         ext = [-L, L, -L, L]
         ax.imshow(_disc_layer(self.inside, st), extent=ext, origin="lower",
                   zorder=1, interpolation="antialiased")
-        if show_grid:
-            self._draw_grid(ax, phase, st, grid_step, show_longitudes)
         if raster_values is not None:
             z = np.asarray(raster_values, dtype=float)
             emit = np.isfinite(z)
@@ -401,6 +419,9 @@ class SkyMapRenderer(object):
             z, emit = self.intensity_raster(values, phase, pattern)
         ax.imshow(_rgba_layer(z, emit, norm, cmap), extent=ext, origin="lower",
                   zorder=3, interpolation="antialiased")
+        if show_grid:
+            self._draw_grid(ax, phase, st, grid_step, show_longitudes,
+                            zorder=_grid_zorder(emit, self.inside))
         if not hasattr(self, '_limb_lines'):
             self._limb_lines = _contour_lines(self.tri, self.hit.astype(float),
                                               [0.5])
@@ -523,6 +544,13 @@ class OrthographicRenderer(object):
         ax.imshow(_disc_layer(self.inside, st), extent=ext, origin="lower",
                   zorder=1, interpolation="antialiased")
         th, az = self.surface_coordinates_raster(phase)
+        gz = 2
+        if pattern is not None:
+            z = pattern(th, az)
+            emit = np.isfinite(z) & self.inside
+            ax.imshow(_rgba_layer(z, emit, norm, cmap), extent=ext,
+                      origin="lower", zorder=3, interpolation="antialiased")
+            gz = _grid_zorder(emit, self.inside)
         if show_grid:
             step = np.deg2rad(grid_step)
             levels = np.arange(step, np.pi - 1.0e-6, step)
@@ -531,10 +559,10 @@ class OrthographicRenderer(object):
             if (~equator).any():
                 ax.contour(self.gx, self.gy, np.ma.masked_less(th0, 0.0),
                            levels=levels[~equator], colors=[st["grid"]],
-                           linewidths=0.7, alpha=0.75, zorder=2)
+                           linewidths=0.7, alpha=0.75, zorder=gz)
             ax.contour(self.gx, self.gy, np.ma.masked_less(th0, 0.0),
                        levels=[0.5 * np.pi], colors=[st["equator"]],
-                       linewidths=1.6, alpha=0.95, zorder=2)
+                       linewidths=1.6, alpha=0.95, zorder=gz)
             for lon in np.arange(0.0, 2.0 * np.pi - 1.0e-6, step):
                 w = np.angle(np.exp(1j * (az - lon)))
                 # meridians end at the innermost parallels, as on the sky map
@@ -542,12 +570,7 @@ class OrthographicRenderer(object):
                                        | (th < step) | (th > np.pi - step), w)
                 ax.contour(self.gx, self.gy, w, levels=[0.0], colors=[st["grid"]],
                            linewidths=1.3 if lon == 0.0 else 0.7,
-                           alpha=0.95 if lon == 0.0 else 0.75, zorder=2)
-        if pattern is not None:
-            z = pattern(th, az)
-            emit = np.isfinite(z)
-            ax.imshow(_rgba_layer(z, emit, norm, cmap), extent=ext,
-                      origin="lower", zorder=3, interpolation="antialiased")
+                           alpha=0.95 if lon == 0.0 else 0.75, zorder=gz)
         t = np.linspace(0.0, 2.0 * np.pi, 400)
         ax.plot(self.R * np.cos(t), self.R * np.sin(t), color=st["limb"],
                 lw=1.4, zorder=5)
