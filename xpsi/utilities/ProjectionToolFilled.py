@@ -458,7 +458,7 @@ def plot_projection_filled(dictVp, model, POV="", ThetaDisplay="", antiphase=Fal
                            show_far_side=True, far_alpha=0.45, far_style="hatch", far_legend=True,
                            show_outlines=False, grid_step=15.0, resolution=900,
                            colorbar=True, ax=None, figsize=None, back_view=False,
-                           elsewhere_temperature=None, elsewhere_alpha=0.75,
+                           elsewhere_temperature=None, elsewhere_alpha=0.6,
                            _M=None, _title=None, _warn=True):
     """ Plot a filled, temperature-coloured 2D projection of the hot region(s),
     and of the rest of the surface if it emits (elsewhere or everywhere).
@@ -517,8 +517,10 @@ def plot_projection_filled(dictVp, model, POV="", ThetaDisplay="", antiphase=Fal
         ``elsewhere_temperature`` from ``dictVp`` if it is there; ``False``
         draws none; a number is used as its log10(T/K).
     :param float elsewhere_alpha: Opacity of the surface outside the hot
-        regions (elsewhere or everywhere) on the near side, so that emission
-        on the far side shows through. The far side shows only hot regions.
+        regions (elsewhere or everywhere) on the near side (default 0.6), so
+        that emission on the far side shows through; the far side shows only
+        hot regions. With 1, the surface is opaque and the far side is not
+        drawn. The latitude/longitude grid is drawn over the surface.
 
     :returns: ``ax`` (or ``(ax_front, ax_back)`` when ``back_view=True``).
     """
@@ -576,6 +578,8 @@ def plot_projection_filled(dictVp, model, POV="", ThetaDisplay="", antiphase=Fal
     if _warn:
         _check_overlap(regions)
     near = layer(+1.0, warn=False)
+    if background is not None and elsewhere_alpha >= 1.0:
+        show_far_side = False      # an opaque surface hides the far side
     far = layer(-1.0, warn=False) if show_far_side else None
 
     # Soft anti-aliasing of the disc edge for the filled layers
@@ -624,18 +628,21 @@ def plot_projection_filled(dictVp, model, POV="", ThetaDisplay="", antiphase=Fal
     step = np.deg2rad(grid_step)
     a = np.linspace(0, 2 * np.pi, 721)
     grid_far = 0.18 if show_far_side else 0.0
+    # over an emitting surface (elsewhere or everywhere) the near-side grid
+    # goes on top of the emission, so that it stays visible
+    grid_z = 6.5 if background is not None else 4
     for colat in np.arange(step, np.pi - 1e-6, step):
         V = np.array([np.sin(colat) * np.cos(a), np.sin(colat) * np.sin(a),
                       np.cos(colat) * np.ones_like(a)])
         is_eq = abs(colat - np.pi / 2) < 1e-6
         _draw_curve(ax, M, V, st["equator"] if is_eq else st["grid"],
-                    1.6 if is_eq else 0.7, 0.95 if is_eq else 0.75, grid_far, z=4,
+                    1.6 if is_eq else 0.7, 0.95 if is_eq else 0.75, grid_far, z=grid_z,
                     label="Equator" if is_eq else None)
     t = np.linspace(0, np.pi, 361)
     for lon in np.arange(0, 2 * np.pi - 1e-6, step):
         V = np.array([np.sin(t) * np.cos(lon), np.sin(t) * np.sin(lon), np.cos(t)])
         _draw_curve(ax, M, V, st["grid"], 1.3 if lon == 0 else 0.7,
-                    0.95 if lon == 0 else 0.75, grid_far, z=4)
+                    0.95 if lon == 0 else 0.75, grid_far, z=grid_z)
 
     # translucent stellar disc between the far and near layers
     ax.add_patch(plt.Circle((0, 0), 1.0, color=st["disk"], alpha=st["disk_alpha"],
@@ -767,7 +774,7 @@ def _save(fig, dir, POV, POVname, labPOV, Name, extension):
 def _front_back(dictVp, model, POV, antiphase, SaveFlag, dir, Name, POVname, extension,
                 antipodal, Tmin, Tmax, min_span, cmap, style, show_far_side, far_alpha,
                 far_style, far_legend, show_outlines, grid_step, resolution,
-                colorbar, figsize, elsewhere_temperature=None, elsewhere_alpha=0.75):
+                colorbar, figsize, elsewhere_temperature=None, elsewhere_alpha=0.6):
     """Main view plus the view from the opposite side, sharing one colour scale."""
     st = STYLES[style]
     if cmap is None:

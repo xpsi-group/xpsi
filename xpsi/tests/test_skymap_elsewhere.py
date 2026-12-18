@@ -253,6 +253,17 @@ def test_projection_tool_elsewhere_and_everywhere():
     near = _projection_rgba(spot, "ST", elsewhere_temperature=6.0)
     assert near[corner][3] > 0.0
 
+    # an opaque surface hides the far side: no far-side layer is drawn
+    import matplotlib.pyplot as plt
+    from xpsi.utilities.ProjectionToolFilled import plot_projection_filled
+    counts = []
+    for alpha in (0.6, 1.0):
+        ax = plot_projection_filled(params, "ST", "I", resolution=51,
+                                    colorbar=False, elsewhere_alpha=alpha)
+        counts.append(len(ax.get_images()))
+        plt.close(ax.figure)
+    assert counts[1] == counts[0] - 1
+
     uniform = dict(temperature=6.0, cos_inclination=COSI)
     near = _projection_rgba(uniform, "Everywhere")
     assert near[centre][3] == near[corner][3] > 0.0
