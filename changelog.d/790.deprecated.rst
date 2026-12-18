@@ -1,0 +1,1 @@
+Calling ``effective_gravity`` without ``obl_surfgrav_ind`` is deprecated and issues a ``FutureWarning``; pass the index of the star, normally ``spacetime.obl_surfgrav_ind``. The argument will become required in a future release.
