@@ -14,6 +14,12 @@ colours every point that emits by its temperature:
                          -> superseding region at ``super_temperature``;
                             ceding region at ``cede_temperature`` *only where
                             it is not superseded*.
+* elsewhere              -> if the parameters include
+                            ``elsewhere_temperature`` (an X-PSI ``Elsewhere``
+                            object), the rest of the surface, including the
+                            inside of omission regions, at that temperature.
+* ``Everywhere``         -> the model string for a uniform surface at
+                            ``temperature`` (an X-PSI ``Everywhere`` object).
 
 Models with one or two hot regions are supported, using the model strings,
 parameter names and points of view described in the "Emitting patterns 2D
@@ -45,7 +51,7 @@ import shutil
 import subprocess
 
 __all__ = ["plot_projection_filled", "animate_projection_filled",
-           "parse_hot_regions", "HOT_GLOW_CMAP",
+           "parse_hot_regions", "surface_background_temperature", "HOT_GLOW_CMAP",
            "INFERNO_DARK_CMAP"]
 
 
@@ -205,6 +211,10 @@ def _antipodal_region(region, tag):
                 cede=_antipode(region["cede"]))
 
 
+def _is_everywhere(model):
+    return model.strip().lower() == "everywhere"
+
+
 def parse_hot_regions(dictVp, model, antiphase=False):
     """
     Translate an X-PSI parameter dictionary + model string into a list of hot
@@ -212,9 +222,13 @@ def parse_hot_regions(dictVp, model, antiphase=False):
 
     Model strings follow ProjectionTool: e.g. "ST", "PDT", "ST+PST",
     "ST-S", "PST-Ua", "ST-U". Only one or two hot regions are supported.
+    ``"Everywhere"`` (a uniform surface) has no hot regions.
     """
     names = _names(dictVp)
     regions = []
+
+    if _is_everywhere(model):
+        return regions
 
     if "+" in model:
         parts = model.split("+")
@@ -252,6 +266,34 @@ def parse_hot_regions(dictVp, model, antiphase=False):
 
     _sanity_check(regions)
     return regions
+
+
+def surface_background_temperature(dictVp, model, elsewhere_temperature=None):
+    """
+    log10(T/K) of the surface outside the hot regions, or None if it does not
+    emit.
+
+    :param dictVp: Parameter values (or an X-PSI ParameterSubspace).
+    :param str model: Model string; for ``"Everywhere"`` the whole surface is at
+        ``temperature``.
+    :param elsewhere_temperature: For a model with hot regions: ``None``
+        (default) to use ``elsewhere_temperature`` from ``dictVp`` if it is
+        there, ``False`` for no emission elsewhere, or a log10(T/K) value.
+    """
+    names = _names(dictVp)
+    if _is_everywhere(model):
+        T = _get(dictVp, names, "temperature")
+    elif elsewhere_temperature is None:
+        if "elsewhere_temperature" not in names:
+            return None
+        T = float(dictVp["elsewhere_temperature"])
+    elif elsewhere_temperature is False:
+        return None
+    else:
+        T = float(elsewhere_temperature)
+    if not (3.0 <= T <= 15.0):
+        raise ValueError("Surface log10 temperature out of range.")
+    return T
 
 
 def _sanity_check(regions):
@@ -416,12 +458,16 @@ def plot_projection_filled(dictVp, model, POV="", ThetaDisplay="", antiphase=Fal
                            show_far_side=True, far_alpha=0.45, far_style="hatch", far_legend=True,
                            show_outlines=False, grid_step=15.0, resolution=900,
                            colorbar=True, ax=None, figsize=None, back_view=False,
+                           elsewhere_temperature=None, elsewhere_alpha=0.6,
+                           show_poles=True, show_phase_zero=True,
                            _M=None, _title=None, _warn=True):
-    """ Plot a filled, temperature-coloured 2D projection of the hot region(s).
+    """ Plot a filled, temperature-coloured 2D projection of the hot region(s),
+    and of the rest of the surface if it emits (elsewhere or everywhere).
 
     :param dictVp: Parameter values (or an X-PSI ParameterSubspace).
     :param str model: Model string, e.g. ``"ST"``, ``"PDT"``, ``"ST+PST"``,
-        ``"CST-S"``, ``"ST-Ua"`` or ``"ST-U"``.
+        ``"CST-S"``, ``"ST-Ua"`` or ``"ST-U"``; or ``"Everywhere"`` for a
+        uniform surface at ``temperature``.
     :param POV: Point of view: ``""``, ``"I"``, a component code (``"P"``,
         ``"PE"``, ``"PO"``, ``"PS"``, ``"PC"``, ``"S"``, ...) or a 3-vector
         pointing from the stellar centre to the viewer.
@@ -458,6 +504,10 @@ def plot_projection_filled(dictVp, model, POV="", ThetaDisplay="", antiphase=Fal
     :param bool show_outlines: If True, draw thin outlines of every component,
         including omission regions (dashed) and the masked part of ceding
         regions.
+    :param bool show_poles: Mark the north and south poles with stars and
+        "N" / "S" (default True).
+    :param bool show_phase_zero: Mark the point on the equator at azimuth 0
+        (phase 0) with a circle and a :math:`\phi=0` label (default True).
     :param float grid_step: Spacing of the latitude/longitude wireframe [deg].
     :param int resolution: Number of pixels across the stellar disc.
     :param bool colorbar: If True, add a log10(T) colour bar.
@@ -467,6 +517,15 @@ def plot_projection_filled(dictVp, model, POV="", ThetaDisplay="", antiphase=Fal
     :param bool back_view: If True, add a second panel showing the star from the
         opposite side, as if you walked around it (north stays up). Spots on the
         far side in the main panel appear solid there.
+    :param elsewhere_temperature: Emission from the rest of the surface, for a
+        model with hot regions: ``None`` (default) uses
+        ``elsewhere_temperature`` from ``dictVp`` if it is there; ``False``
+        draws none; a number is used as its log10(T/K).
+    :param float elsewhere_alpha: Opacity of the surface outside the hot
+        regions (elsewhere or everywhere) on the near side (default 0.6), so
+        that emission on the far side shows through; the far side shows only
+        hot regions. With 1, the surface is opaque and the far side is not
+        drawn. The latitude/longitude grid is drawn over the surface.
 
     :returns: ``ax`` (or ``(ax_front, ax_back)`` when ``back_view=True``).
     """
@@ -481,17 +540,20 @@ def plot_projection_filled(dictVp, model, POV="", ThetaDisplay="", antiphase=Fal
                            extension, antipodal, Tmin, Tmax, min_span, cmap, style,
                            show_far_side, far_alpha, far_style, far_legend,
                            show_outlines, grid_step, resolution, colorbar,
-                           figsize or (16, 8))
+                           figsize or (16, 8), elsewhere_temperature,
+                           elsewhere_alpha, show_poles, show_phase_zero)
     if figsize is None:
         figsize = (8.6, 8)
 
     regions = parse_hot_regions(dictVp, model, antiphase)
+    background = surface_background_temperature(dictVp, model,
+                                                elsewhere_temperature)
     theta_sub, phi_sub, labPOV = _pov_angles(POV, dictVp, regions)
     M = _view_matrix(theta_sub, phi_sub)      # stellar -> viewer
 
     if _M is not None:
         M = _M
-    norm = _temp_norm(regions, Tmin, Tmax, min_span)
+    norm = _temp_norm(regions, Tmin, Tmax, min_span, background)
     lo = norm.vmin
 
     # ---- render the surface ------------------------------------------------
@@ -506,14 +568,23 @@ def plot_projection_filled(dictVp, model, POV="", ThetaDisplay="", antiphase=Fal
         v_obs = np.array([-Y, X, sign * zf])     # inverse of _to_screen
         n = np.tensordot(M.T, v_obs, axes=1)     # viewer -> stellar
         logT = surface_log_temperature(n, regions, warn=warn)
+        hot = np.isfinite(logT)
+        alpha = hot.astype(float)
+        if background is not None and sign > 0:
+            # the rest of the surface, translucent so that the far side shows
+            logT = np.where(hot, logT, background)
+            alpha = np.where(hot, 1.0, elsewhere_alpha)
         logT[~on_disk] = np.nan
+        alpha[~on_disk] = 0.0
         rgba = cmap(norm(np.nan_to_num(logT, nan=lo)))
-        rgba[..., 3] = np.isfinite(logT).astype(float)
+        rgba[..., 3] = alpha
         return rgba
 
     if _warn:
         _check_overlap(regions)
     near = layer(+1.0, warn=False)
+    if background is not None and elsewhere_alpha >= 1.0:
+        show_far_side = False      # an opaque surface hides the far side
     far = layer(-1.0, warn=False) if show_far_side else None
 
     # Soft anti-aliasing of the disc edge for the filled layers
@@ -562,18 +633,21 @@ def plot_projection_filled(dictVp, model, POV="", ThetaDisplay="", antiphase=Fal
     step = np.deg2rad(grid_step)
     a = np.linspace(0, 2 * np.pi, 721)
     grid_far = 0.18 if show_far_side else 0.0
+    # over an emitting surface (elsewhere or everywhere) the near-side grid
+    # goes on top of the emission, so that it stays visible
+    grid_z = 6.5 if background is not None else 4
     for colat in np.arange(step, np.pi - 1e-6, step):
         V = np.array([np.sin(colat) * np.cos(a), np.sin(colat) * np.sin(a),
                       np.cos(colat) * np.ones_like(a)])
         is_eq = abs(colat - np.pi / 2) < 1e-6
         _draw_curve(ax, M, V, st["equator"] if is_eq else st["grid"],
-                    1.6 if is_eq else 0.7, 0.95 if is_eq else 0.75, grid_far, z=4,
+                    1.6 if is_eq else 0.7, 0.95 if is_eq else 0.75, grid_far, z=grid_z,
                     label="Equator" if is_eq else None)
     t = np.linspace(0, np.pi, 361)
     for lon in np.arange(0, 2 * np.pi - 1e-6, step):
         V = np.array([np.sin(t) * np.cos(lon), np.sin(t) * np.sin(lon), np.cos(t)])
         _draw_curve(ax, M, V, st["grid"], 1.3 if lon == 0 else 0.7,
-                    0.95 if lon == 0 else 0.75, grid_far, z=4)
+                    0.95 if lon == 0 else 0.75, grid_far, z=grid_z)
 
     # translucent stellar disc between the far and near layers
     ax.add_patch(plt.Circle((0, 0), 1.0, color=st["disk"], alpha=st["disk_alpha"],
@@ -611,7 +685,7 @@ def plot_projection_filled(dictVp, model, POV="", ThetaDisplay="", antiphase=Fal
                             label="Antipode of primary" if key == "super" else None)
 
     # poles and phase-zero marker
-    for vec, lab in (([0, 0, 1], "N"), ([0, 0, -1], "S")):
+    for vec, lab in (([0, 0, 1], "N"), ([0, 0, -1], "S")) if show_poles else ():
         vo = M @ np.array(vec, float)
         x, y = _to_screen(vo)
         visible = vo[2] >= 0
@@ -623,7 +697,7 @@ def plot_projection_filled(dictVp, model, POV="", ThetaDisplay="", antiphase=Fal
                         fontsize=12, zorder=9)
     vo = M @ _unit(np.pi / 2, 0.0)
     x, y = _to_screen(vo)
-    if vo[2] >= 0 or show_far_side:
+    if show_phase_zero and (vo[2] >= 0 or show_far_side):
         ax.plot(x, y, marker="o", ms=6, mfc="none", mec=st["pole"],
                 alpha=1.0 if vo[2] >= 0 else far_alpha, zorder=9, ls="none")
         ax.annotate(r"$\phi=0$", (x, y), xytext=(6, -14), textcoords="offset points",
@@ -632,7 +706,8 @@ def plot_projection_filled(dictVp, model, POV="", ThetaDisplay="", antiphase=Fal
 
     # colour bar
     if colorbar and own_fig:
-        _add_colorbar(fig, fig.add_axes([0.87, 0.2, 0.025, 0.6]), norm, cmap, st, regions)
+        _add_colorbar(fig, fig.add_axes([0.87, 0.2, 0.025, 0.6]), norm, cmap, st, regions,
+                      background)
     elif colorbar:
         cb = fig.colorbar(ScalarMappable(norm=norm, cmap=cmap), ax=ax, fraction=0.04)
         cb.set_label(r"$\log_{10}(T\;[\mathrm{K}])$", color=st["text"])
@@ -658,8 +733,8 @@ def plot_projection_filled(dictVp, model, POV="", ThetaDisplay="", antiphase=Fal
     return ax
 
 
-def _temp_norm(regions, Tmin, Tmax, min_span):
-    temps = []
+def _temp_norm(regions, Tmin, Tmax, min_span, background=None):
+    temps = [] if background is None else [background]
     for r in regions:
         temps.append(r["super"][3])
         if r["cede"] is not None:
@@ -673,7 +748,7 @@ def _temp_norm(regions, Tmin, Tmax, min_span):
     return Normalize(lo, hi)
 
 
-def _add_colorbar(fig, cax, norm, cmap, st, regions):
+def _add_colorbar(fig, cax, norm, cmap, st, regions, background=None):
     cb = fig.colorbar(ScalarMappable(norm=norm, cmap=cmap), cax=cax)
     cb.set_label(r"$\log_{10}(T\;[\mathrm{K}])$", color=st["text"], fontsize=14)
     cb.ax.tick_params(colors=st["text"], labelsize=11)
@@ -682,6 +757,8 @@ def _add_colorbar(fig, cax, norm, cmap, st, regions):
         for key in ("super", "cede"):
             if r[key] is not None:
                 cb.ax.axhline(r[key][3], color=st["text"], lw=1.0)
+    if background is not None:
+        cb.ax.axhline(background, color=st["text"], lw=1.0, ls="--")
     return cb
 
 
@@ -702,7 +779,8 @@ def _save(fig, dir, POV, POVname, labPOV, Name, extension):
 def _front_back(dictVp, model, POV, antiphase, SaveFlag, dir, Name, POVname, extension,
                 antipodal, Tmin, Tmax, min_span, cmap, style, show_far_side, far_alpha,
                 far_style, far_legend, show_outlines, grid_step, resolution,
-                colorbar, figsize):
+                colorbar, figsize, elsewhere_temperature=None, elsewhere_alpha=0.6,
+                show_poles=True, show_phase_zero=True):
     """Main view plus the view from the opposite side, sharing one colour scale."""
     st = STYLES[style]
     if cmap is None:
@@ -715,7 +793,9 @@ def _front_back(dictVp, model, POV, antiphase, SaveFlag, dir, Name, POVname, ext
     # walk around the star: rotate the viewer by 180 deg about the screen's
     # vertical axis (viewer x axis), so "up" on the page stays "up"
     M_back = np.diag([1.0, -1.0, -1.0]) @ M
-    norm = _temp_norm(regions, Tmin, Tmax, min_span)
+    background = surface_background_temperature(dictVp, model,
+                                                elsewhere_temperature)
+    norm = _temp_norm(regions, Tmin, Tmax, min_span, background)
 
     fig = plt.figure(figsize=figsize)
     w = 0.44 if colorbar else 0.5
@@ -724,7 +804,10 @@ def _front_back(dictVp, model, POV, antiphase, SaveFlag, dir, Name, POVname, ext
     common = dict(antiphase=antiphase, antipodal=antipodal, Tmin=norm.vmin, Tmax=norm.vmax,
                   min_span=0.0, cmap=cmap, style=style, far_alpha=far_alpha,
                   far_style=far_style, show_outlines=show_outlines,
-                  grid_step=grid_step, resolution=resolution, colorbar=False)
+                  grid_step=grid_step, resolution=resolution, colorbar=False,
+                  elsewhere_temperature=elsewhere_temperature,
+                  elsewhere_alpha=elsewhere_alpha,
+                  show_poles=show_poles, show_phase_zero=show_phase_zero)
     plot_projection_filled(dictVp, model, POV, show_far_side=show_far_side,
                            far_legend=far_legend, ax=ax_f,
                            _title="Front  (view: %s)" % labPOV, **common)
@@ -732,7 +815,8 @@ def _front_back(dictVp, model, POV, antiphase, SaveFlag, dir, Name, POVname, ext
                            _title="Back  (opposite side, north still up)", **common)
     fig.suptitle(model, color=st["text"], fontsize=16)
     if colorbar:
-        _add_colorbar(fig, fig.add_axes([0.9, 0.2, 0.014, 0.56]), norm, cmap, st, regions)
+        _add_colorbar(fig, fig.add_axes([0.9, 0.2, 0.014, 0.56]), norm, cmap, st, regions,
+                      background)
     if SaveFlag:
         _save(fig, dir, POV, POVname, labPOV, (Name + "_" if Name else "") + "frontback",
               extension)
@@ -780,7 +864,8 @@ def animate_projection_filled(dictVp, model, filename="rotation.mp4", n_frames=7
         title.
     :param kwargs: Passed on to :func:`plot_projection_filled` (e.g. ``Tmin``,
         ``Tmax``, ``cmap``, ``style``, ``show_outlines``, ``far_style``,
-        ``resolution``, ``figsize``). ``POV``, ``back_view``, ``ax`` and
+        ``resolution``, ``figsize``, ``elsewhere_temperature``,
+        ``elsewhere_alpha``). ``POV``, ``back_view``, ``ax`` and
         ``SaveFlag`` are not available here.
 
     :returns: ``filename``.
@@ -798,8 +883,10 @@ def animate_projection_filled(dictVp, model, filename="rotation.mp4", n_frames=7
         theta_i = float(inclination)
 
     # same colour scale in every frame
+    background = surface_background_temperature(
+        dictVp, model, kwargs.get("elsewhere_temperature"))
     norm = _temp_norm(regions, kwargs.pop("Tmin", None), kwargs.pop("Tmax", None),
-                      kwargs.pop("min_span", 0.3))
+                      kwargs.pop("min_span", 0.3), background)
     kwargs.setdefault("resolution", 600)
     kwargs.setdefault("far_legend", False)
 

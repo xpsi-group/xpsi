@@ -375,12 +375,12 @@ class Spacetime(ParameterSubspace):
 
     @q.setter
     def q(self, q):
-        """ Set the mass quadrupole moment. """
+        """ Set the quadrupole deviation parameter. """
         self._q = q
 
     @q.deleter
     def q(self):
-        """ Delete the mass quadrupole moment. """
+        """ Delete the quadrupole deviation parameter. """
         try:
             del self._q
         except AttributeError:
