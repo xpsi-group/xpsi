@@ -459,6 +459,7 @@ def plot_projection_filled(dictVp, model, POV="", ThetaDisplay="", antiphase=Fal
                            show_outlines=False, grid_step=15.0, resolution=900,
                            colorbar=True, ax=None, figsize=None, back_view=False,
                            elsewhere_temperature=None, elsewhere_alpha=0.6,
+                           show_poles=True, show_phase_zero=True,
                            _M=None, _title=None, _warn=True):
     """ Plot a filled, temperature-coloured 2D projection of the hot region(s),
     and of the rest of the surface if it emits (elsewhere or everywhere).
@@ -503,6 +504,10 @@ def plot_projection_filled(dictVp, model, POV="", ThetaDisplay="", antiphase=Fal
     :param bool show_outlines: If True, draw thin outlines of every component,
         including omission regions (dashed) and the masked part of ceding
         regions.
+    :param bool show_poles: Mark the north and south poles with stars and
+        "N" / "S" (default True).
+    :param bool show_phase_zero: Mark the point on the equator at azimuth 0
+        (phase 0) with a circle and a :math:`\phi=0` label (default True).
     :param float grid_step: Spacing of the latitude/longitude wireframe [deg].
     :param int resolution: Number of pixels across the stellar disc.
     :param bool colorbar: If True, add a log10(T) colour bar.
@@ -536,7 +541,7 @@ def plot_projection_filled(dictVp, model, POV="", ThetaDisplay="", antiphase=Fal
                            show_far_side, far_alpha, far_style, far_legend,
                            show_outlines, grid_step, resolution, colorbar,
                            figsize or (16, 8), elsewhere_temperature,
-                           elsewhere_alpha)
+                           elsewhere_alpha, show_poles, show_phase_zero)
     if figsize is None:
         figsize = (8.6, 8)
 
@@ -680,7 +685,7 @@ def plot_projection_filled(dictVp, model, POV="", ThetaDisplay="", antiphase=Fal
                             label="Antipode of primary" if key == "super" else None)
 
     # poles and phase-zero marker
-    for vec, lab in (([0, 0, 1], "N"), ([0, 0, -1], "S")):
+    for vec, lab in (([0, 0, 1], "N"), ([0, 0, -1], "S")) if show_poles else ():
         vo = M @ np.array(vec, float)
         x, y = _to_screen(vo)
         visible = vo[2] >= 0
@@ -692,7 +697,7 @@ def plot_projection_filled(dictVp, model, POV="", ThetaDisplay="", antiphase=Fal
                         fontsize=12, zorder=9)
     vo = M @ _unit(np.pi / 2, 0.0)
     x, y = _to_screen(vo)
-    if vo[2] >= 0 or show_far_side:
+    if show_phase_zero and (vo[2] >= 0 or show_far_side):
         ax.plot(x, y, marker="o", ms=6, mfc="none", mec=st["pole"],
                 alpha=1.0 if vo[2] >= 0 else far_alpha, zorder=9, ls="none")
         ax.annotate(r"$\phi=0$", (x, y), xytext=(6, -14), textcoords="offset points",
@@ -774,7 +779,8 @@ def _save(fig, dir, POV, POVname, labPOV, Name, extension):
 def _front_back(dictVp, model, POV, antiphase, SaveFlag, dir, Name, POVname, extension,
                 antipodal, Tmin, Tmax, min_span, cmap, style, show_far_side, far_alpha,
                 far_style, far_legend, show_outlines, grid_step, resolution,
-                colorbar, figsize, elsewhere_temperature=None, elsewhere_alpha=0.6):
+                colorbar, figsize, elsewhere_temperature=None, elsewhere_alpha=0.6,
+                show_poles=True, show_phase_zero=True):
     """Main view plus the view from the opposite side, sharing one colour scale."""
     st = STYLES[style]
     if cmap is None:
@@ -800,7 +806,8 @@ def _front_back(dictVp, model, POV, antiphase, SaveFlag, dir, Name, POVname, ext
                   far_style=far_style, show_outlines=show_outlines,
                   grid_step=grid_step, resolution=resolution, colorbar=False,
                   elsewhere_temperature=elsewhere_temperature,
-                  elsewhere_alpha=elsewhere_alpha)
+                  elsewhere_alpha=elsewhere_alpha,
+                  show_poles=show_poles, show_phase_zero=show_phase_zero)
     plot_projection_filled(dictVp, model, POV, show_far_side=show_far_side,
                            far_legend=far_legend, ax=ax_f,
                            _title="Front  (view: %s)" % labPOV, **common)

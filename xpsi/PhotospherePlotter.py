@@ -3100,7 +3100,7 @@ def hot_region_global_variables(photosphere):
         regions.
 
         An ``elsewhere`` object needs an ``elsewhere_temperature``
-        parameter; a custom elsewhere radiation field is not supported.
+        parameter; a custom elsewhere radiation field is not supported at present.
 
     """
     regions = list(photosphere.hot.objects)
